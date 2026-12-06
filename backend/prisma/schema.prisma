@@ -1,11 +1,316 @@
 // Prisma schema for the CSI Smart Tech traffic interlock system.
-// Domain models are added in Milestone 2.
+//
+// Constraints Prisma cannot express (partial unique indexes, CHECK constraints and the
+// append-only audit trigger) live in the migration SQL; see migrations/*_init/migration.sql.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // pooled connection used by the application
+  directUrl = env("DIRECT_URL") // direct connection used by Prisma Migrate
+}
+
+// ─── Enums ─────────────────────────────────────────────────────────────────────
+
+enum Direction {
+  NORTH
+  SOUTH
+  EAST
+  WEST
+}
+
+/// NORTH+SOUTH form one phase and EAST+WEST the other; the two phases conflict.
+enum Phase {
+  NORTH_SOUTH
+  EAST_WEST
+}
+
+enum SignalColor {
+  RED
+  YELLOW
+  GREEN
+}
+
+enum OperatingMode {
+  AUTOMATIC
+  MANUAL
+  EMERGENCY
+  DEGRADED
+}
+
+enum ControllerStatus {
+  UNKNOWN
+  ONLINE
+  OFFLINE
+}
+
+enum VehicleType {
+  EMERGENCY
+  TRUCK
+  FORKLIFT
+  EMPLOYEE_VEHICLE
+}
+
+enum VehicleStatus {
+  WAITING
+  CLEARED
+}
+
+enum TelemetryEventType {
+  VEHICLE_ARRIVED
+  VEHICLE_CLEARED
+}
+
+enum TelemetryOutcome {
+  APPLIED
+  IGNORED_STALE
+  IGNORED_NO_EFFECT
+}
+
+/// Stage of the mandatory GREEN → YELLOW → ALL_RED → GREEN sequence.
+enum TransitionStage {
+  YELLOW
+  ALL_RED
+  GREEN
+}
+
+enum TransitionStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABORTED
+}
+
+enum TransitionReason {
+  SCHEDULED
+  EMERGENCY
+  MANUAL
+  RECOVERY
+}
+
+enum OperatorCommandType {
+  MANUAL_GREEN_REQUEST
+  RETURN_TO_AUTOMATIC
+}
+
+enum OperatorCommandStatus {
+  ACCEPTED
+  REJECTED
+  SUPERSEDED
+  EXPIRED
+  COMPLETED
+}
+
+enum ControllerCommandStatus {
+  PENDING
+  ACKED
+  NACKED
+  OFFLINE
+  TIMED_OUT
+  SUPERSEDED
+}
+
+enum AuditEventType {
+  JUNCTION_CREATED
+  TELEMETRY_APPLIED
+  TELEMETRY_DUPLICATE
+  TELEMETRY_IGNORED
+  OPERATOR_COMMAND_ACCEPTED
+  OPERATOR_COMMAND_REJECTED
+  MODE_CHANGED
+  TRANSITION_STARTED
+  TRANSITION_STAGE_CHANGED
+  TRANSITION_COMPLETED
+  TRANSITION_ABORTED
+  CONTROLLER_COMMAND_SENT
+  CONTROLLER_ACK
+  CONTROLLER_NACK
+  CONTROLLER_OFFLINE
+  CONTROLLER_TIMEOUT
+  CONTROLLER_RESPONSE_IGNORED
+  MANUAL_OVERRIDE_EXPIRED
+  EMERGENCY_PREEMPTION
+  RECOVERY
+}
+
+// ─── Models ────────────────────────────────────────────────────────────────────
+
+/// A configurable junction. `version` is incremented on every state change (optimistic concurrency).
+model Junction {
+  id   String @id // human-readable slug, e.g. "junction-a"
+  name String
+
+  mode             OperatingMode    @default(AUTOMATIC)
+  controllerStatus ControllerStatus @default(UNKNOWN)
+  /// Phase currently holding GREEN or YELLOW; null while ALL_RED.
+  activePhase      Phase?
+  /// Manual override target and expiry (MANUAL mode only).
+  manualPhase      Phase?
+  manualExpiresAt  DateTime?
+  /// Why the junction is DEGRADED (fail-safe), if it is.
+  degradedReason   String?
+
+  // Configuration (seconds). YELLOW (5 s) and ALL_RED (2 s) are fixed safety constants, not configurable.
+  minGreenSeconds            Int @default(10)
+  starvationThresholdSeconds Int @default(60)
+  manualOverrideSeconds      Int @default(120)
+  commandTimeoutSeconds      Int @default(5)
+
+  version   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  approaches         Approach[]
+  vehicles           Vehicle[]
+  telemetryEvents    TelemetryEvent[]
+  transitions        PhaseTransition[]
+  operatorCommands   OperatorCommand[]
+  controllerCommands ControllerCommand[]
+  auditLogs          AuditLog[]
+
+  @@map("junctions")
+}
+
+/// One signal head per direction. Desired and actual states are stored separately;
+/// `actualState` is null until the controller has confirmed a state.
+model Approach {
+  junctionId        String
+  direction         Direction
+  desiredState      SignalColor  @default(RED)
+  actualState       SignalColor?
+  actualConfirmedAt DateTime?
+  /// When this approach last turned from GREEN to YELLOW (input to starvation/wait scoring).
+  lastGreenEndedAt  DateTime?
+
+  junction Junction @relation(fields: [junctionId], references: [id], onDelete: Restrict)
+
+  @@id([junctionId, direction])
+  @@map("approaches")
+}
+
+/// Latest known state of a vehicle at a junction. Queue counts are derived from WAITING rows,
+/// so a count can never become negative. `lastSequenceNo` drives out-of-order handling.
+model Vehicle {
+  junctionId     String
+  vehicleId      String
+  vehicleType    VehicleType
+  direction      Direction
+  status         VehicleStatus
+  arrivedAt      DateTime
+  clearedAt      DateTime?
+  lastSequenceNo Int
+
+  junction Junction @relation(fields: [junctionId], references: [id], onDelete: Restrict)
+
+  @@id([junctionId, vehicleId])
+  @@index([junctionId, status, direction])
+  @@map("vehicles")
+}
+
+/// Every accepted (non-duplicate) telemetry event. `eventId` is unique: duplicates are rejected by the database.
+model TelemetryEvent {
+  id          String             @id @default(uuid()) @db.Uuid
+  eventId     String             @unique
+  junctionId  String
+  vehicleId   String
+  vehicleType VehicleType
+  direction   Direction
+  eventType   TelemetryEventType
+  sequenceNo  Int
+  occurredAt  DateTime
+  receivedAt  DateTime           @default(now())
+  outcome     TelemetryOutcome
+  outcomeNote String?
+
+  junction Junction @relation(fields: [junctionId], references: [id], onDelete: Restrict)
+
+  @@index([junctionId, vehicleId, sequenceNo])
+  @@index([junctionId, receivedAt])
+  @@map("telemetry_events")
+}
+
+/// A persisted, non-blocking phase change. `stageDueAt` lets timers be rebuilt after a restart.
+/// At most one IN_PROGRESS transition per junction (partial unique index in SQL).
+model PhaseTransition {
+  id          String           @id @default(uuid()) @db.Uuid
+  junctionId  String
+  fromPhase   Phase?
+  toPhase     Phase
+  reason      TransitionReason
+  stage       TransitionStage
+  status      TransitionStatus @default(IN_PROGRESS)
+  stageDueAt  DateTime?
+  startedAt   DateTime         @default(now())
+  completedAt DateTime?
+  note        String?
+
+  junction           Junction            @relation(fields: [junctionId], references: [id], onDelete: Restrict)
+  controllerCommands ControllerCommand[]
+
+  @@index([status, stageDueAt])
+  @@index([junctionId, startedAt])
+  @@map("phase_transitions")
+}
+
+/// Operator intents. `requestId` is an optional client idempotency key.
+model OperatorCommand {
+  id             String                @id @default(uuid()) @db.Uuid
+  junctionId     String
+  requestId      String?               @unique
+  type           OperatorCommandType
+  requestedPhase Phase?
+  status         OperatorCommandStatus
+  statusReason   String?
+  createdAt      DateTime              @default(now())
+  resolvedAt     DateTime?
+
+  junction Junction @relation(fields: [junctionId], references: [id], onDelete: Restrict)
+
+  @@index([junctionId, createdAt])
+  @@map("operator_commands")
+}
+
+/// Commands sent to the (simulated) PLC. Signals change in `actual_state` only after a matching ACK.
+/// At most one PENDING command per junction (partial unique index in SQL).
+model ControllerCommand {
+  id            String                  @id @default(uuid()) @db.Uuid
+  junctionId    String
+  transitionId  String?                 @db.Uuid
+  /// Target colors for every direction, e.g. {"NORTH":"YELLOW","SOUTH":"YELLOW","EAST":"RED","WEST":"RED"}.
+  targetSignals Json
+  status        ControllerCommandStatus @default(PENDING)
+  sentAt        DateTime                @default(now())
+  timeoutAt     DateTime
+  respondedAt   DateTime?
+  responseNote  String?
+
+  junction   Junction         @relation(fields: [junctionId], references: [id], onDelete: Restrict)
+  transition PhaseTransition? @relation(fields: [transitionId], references: [id], onDelete: Restrict)
+
+  @@index([status, timeoutAt])
+  @@index([junctionId, sentAt])
+  @@map("controller_commands")
+}
+
+/// Immutable, append-only operational history (UPDATE/DELETE blocked by a trigger).
+model AuditLog {
+  id         BigInt         @id @default(autoincrement())
+  junctionId String
+  eventType  AuditEventType
+  direction  Direction?
+  /// Junction mode at the moment the entry was written.
+  mode       OperatingMode
+  message    String
+  data       Json?
+  createdAt  DateTime       @default(now())
+
+  junction Junction @relation(fields: [junctionId], references: [id], onDelete: Restrict)
+
+  @@index([junctionId, createdAt])
+  @@index([junctionId, eventType])
+  @@index([junctionId, direction])
+  @@index([junctionId, mode])
+  @@map("audit_logs")
 }
