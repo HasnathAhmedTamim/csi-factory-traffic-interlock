@@ -17,24 +17,30 @@ npm workspaces manage both apps from the repository root.
 ## Prerequisites
 
 - Node.js 20.9+ (developed on 22.x) and npm 10+
-- PostgreSQL 14+ (developed on 18)
+- PostgreSQL 14+ (developed against Neon PostgreSQL 18)
 
 ## Setup
 
 ```bash
 npm install
 
-# Backend configuration: copy, then edit DATABASE_URL with your local credentials
+# Backend configuration: copy, then set DATABASE_URL and DIRECT_URL
 cp backend/.env.example backend/.env
 
 # Frontend configuration (optional; defaults to http://localhost:4000)
 cp frontend/.env.example frontend/.env.local
 ```
 
-Create the database named in `DATABASE_URL` (for example `createdb -U postgres csi_traffic`), then generate the Prisma client:
+- `DATABASE_URL`: connection used by the running API (a pooled Neon URL is fine).
+- `DIRECT_URL`: non-pooled connection used by Prisma Migrate and the integration tests.
+  Without a pooler, set it to the same value as `DATABASE_URL`.
+
+Apply the migrations and seed the initial deployment (Junction A; the seed is idempotent):
 
 ```bash
 npm run prisma:generate -w backend
+npm run prisma:deploy -w backend
+npm run db:seed -w backend
 ```
 
 `.env` files are git-ignored; never commit real credentials.
@@ -49,8 +55,12 @@ npm run dev:frontend   # Operator console on http://localhost:3000
 ## Checks
 
 ```bash
-npm test            # backend unit + API tests (Vitest + Supertest)
+npm test            # backend unit + integration tests (Vitest + Supertest)
 npm run typecheck   # backend + frontend
 npm run lint        # backend + frontend
 npm run build       # production builds of both apps
 ```
+
+Integration tests run against an isolated `test` schema on `DIRECT_URL` (created by `prisma migrate deploy`
+on first run) and empty its tables between tests; they never touch the `public` schema.
+Run only one group with `npm run test:unit -w backend` or `npm run test:integration -w backend`.
