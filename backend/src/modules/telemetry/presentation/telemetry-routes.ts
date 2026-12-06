@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
 import { AppError } from "../../../shared/presentation/errors.js";
-import { DIRECTIONS } from "../../traffic-control/index.js";
+import { DIRECTIONS, type Direction } from "../../traffic-control/index.js";
 import type { TelemetryIngestionService } from "../application/ingest-telemetry-event.js";
-import { TELEMETRY_EVENT_TYPES, VEHICLE_TYPES, type QueueSnapshot } from "../domain/telemetry.js";
+import { TELEMETRY_EVENT_TYPES, VEHICLE_TYPES, type QueueSnapshot, type VehicleType } from "../domain/telemetry.js";
 
 const MAX_SEQUENCE_NO = 2_147_483_647; // PostgreSQL INTEGER
 const MAX_CLOCK_SKEW_MS = 5 * 60_000;
@@ -24,13 +24,19 @@ export const telemetryEventSchema = z
     message: "timestamp is more than 5 minutes in the future",
   });
 
-export function toQueuesDto(queues: QueueSnapshot) {
+export interface ApproachQueueDto {
+  total: number;
+  by_type: Record<VehicleType, number>;
+  oldest_arrived_at: string | null;
+}
+
+export function toQueuesDto(queues: QueueSnapshot): Record<Direction, ApproachQueueDto> {
   return Object.fromEntries(
-    Object.entries(queues).map(([direction, q]) => [
-      direction,
-      { total: q.total, by_type: q.byType, oldest_arrived_at: q.oldestArrivedAt?.toISOString() ?? null },
-    ]),
-  );
+    DIRECTIONS.map((direction) => {
+      const q = queues[direction];
+      return [direction, { total: q.total, by_type: q.byType, oldest_arrived_at: q.oldestArrivedAt?.toISOString() ?? null }];
+    }),
+  ) as Record<Direction, ApproachQueueDto>;
 }
 
 export function telemetryRouter(service: TelemetryIngestionService): Router {
