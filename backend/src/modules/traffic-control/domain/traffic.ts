@@ -18,6 +18,9 @@ export type SignalColor = (typeof SIGNAL_COLORS)[number];
 export const OPERATING_MODES = ["AUTOMATIC", "MANUAL", "EMERGENCY", "DEGRADED"] as const;
 export type OperatingMode = (typeof OPERATING_MODES)[number];
 
+export const CONTROLLER_STATUSES = ["UNKNOWN", "ONLINE", "OFFLINE"] as const;
+export type ControllerStatus = (typeof CONTROLLER_STATUSES)[number];
+
 /** Vehicle types in priority order (index 0 = highest priority). */
 export const VEHICLE_TYPES = ["EMERGENCY", "TRUCK", "FORKLIFT", "EMPLOYEE_VEHICLE"] as const;
 export type VehicleType = (typeof VEHICLE_TYPES)[number];
