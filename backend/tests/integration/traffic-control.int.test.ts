@@ -51,8 +51,27 @@ beforeEach(async () => {
   await createJunction(prisma, { id: J, name: "Junction A" });
   // The test controls time. ALL_RED has been shown for 10 s at the start of each test.
   now = Date.now();
-  await prisma.junction.update({ where: { id: J }, data: { aspectSince: new Date(now - 10_000) } });
+  await prisma.junction.update({
+    where: { id: J },
+    data: { aspectSince: new Date(now - 10_000), controllerStatus: "ONLINE" },
+  });
+  await prisma.approach.updateMany({ where: { junctionId: J }, data: { actualState: "RED", actualConfirmedAt: new Date(now) } });
 });
+
+/** An instantly acknowledging controller: ACKs whatever command is pending. */
+async function settle() {
+  for (let i = 0; i < 3; i++) {
+    const pending = await prisma.controllerCommand.findFirst({ where: { junctionId: J, status: "PENDING" } });
+    if (!pending) return;
+    await control.handleControllerResponse({ commandId: pending.id, status: "ACK" });
+  }
+}
+
+async function submit(...args: Parameters<JunctionControlService["submitCommand"]>) {
+  const result = await control.submitCommand(...args);
+  await settle();
+  return result;
+}
 
 async function arrive(vehicleId: string, direction: Direction, vehicleType: VehicleType = "TRUCK") {
   seq++;
@@ -82,10 +101,17 @@ async function clear(vehicleId: string, direction: Direction) {
   });
 }
 
-/** Moves the test clock forward and evaluates the junction. */
+/** Moves the test clock forward, evaluates the junction and lets the controller acknowledge. */
 async function tick(seconds: number) {
   now += seconds * 1000;
-  return control.evaluate(J);
+  const result = await control.evaluate(J);
+  await settle();
+  return result;
+}
+
+async function actualMap() {
+  const rows = await prisma.approach.findMany({ where: { junctionId: J } });
+  return Object.fromEntries(rows.map((r) => [r.direction, r.actualState]));
 }
 
 async function desired() {
@@ -93,10 +119,6 @@ async function desired() {
   return Object.fromEntries(rows.map((r) => [r.direction, r.desiredState]));
 }
 
-async function actual() {
-  const rows = await prisma.approach.findMany({ where: { junctionId: J } });
-  return rows.map((r) => r.actualState);
-}
 
 const junction = () => prisma.junction.findUniqueOrThrow({ where: { id: J } });
 const NS_GREEN = { NORTH: "GREEN", SOUTH: "GREEN", EAST: "RED", WEST: "RED" };
@@ -109,9 +131,11 @@ describe("automatic scheduling with persisted, non-blocking transitions", () => 
     "serves demand, holds minimum GREEN, and changes phase only via YELLOW 5 s and ALL_RED 2 s",
     async () => {
       await arrive("t1", "NORTH");
-      await tick(0);
+      await control.evaluate(J);
       expect(await desired()).toEqual(NS_GREEN);
-      expect(await actual()).toEqual([null, null, null, null]); // never confirmed without a controller ACK
+      expect(await actualMap()).toEqual(ALL_RED); // a command is not proof of execution
+      await settle();
+      expect(await actualMap()).toEqual(NS_GREEN); // confirmed by the controller ACK
       expect(await prisma.phaseTransition.count({ where: { status: "COMPLETED", toPhase: "NORTH_SOUTH" } })).toBe(1);
 
       // Competing demand during the minimum GREEN: no change, but a timer is persisted.
@@ -147,7 +171,7 @@ describe("automatic scheduling with persisted, non-blocking transitions", () => 
   );
 
   it(
-    "resumes a persisted transition after a restart (new service instance, timer found by polling)",
+    "another instance picks up a persisted timer (found by polling)",
     async () => {
       await arrive("t1", "NORTH");
       await tick(0); // GREEN NS
@@ -157,7 +181,7 @@ describe("automatic scheduling with persisted, non-blocking transitions", () => 
       await tick(0); // → YELLOW NS
       expect(await desired()).toEqual(NS_YELLOW);
 
-      // "Restart": a fresh service with no in-memory state.
+      // A second instance with no in-memory state.
       const restarted = makeServices(prisma).control;
       const repo = new PrismaJunctionControlRepository(prisma);
       now += 4_000;
@@ -175,7 +199,7 @@ describe("emergency pre-emption and manual override", () => {
   it(
     "an emergency during MANUAL supersedes the override, clears via YELLOW/ALL_RED, then returns to AUTOMATIC",
     async () => {
-      const manual = await control.submitCommand(J, { type: "MANUAL_GREEN_REQUEST", phase: "NORTH_SOUTH" });
+      const manual = await submit(J, { type: "MANUAL_GREEN_REQUEST", phase: "NORTH_SOUTH" });
       expect(manual.kind).toBe("ACCEPTED");
       expect(await desired()).toEqual(NS_GREEN); // ALL_RED had been held, so GREEN immediately
       expect((await junction()).mode).toBe("MANUAL");
@@ -188,7 +212,7 @@ describe("emergency pre-emption and manual override", () => {
       expect(manualRow.status).toBe("SUPERSEDED");
       expect(await prisma.auditLog.count({ where: { eventType: "EMERGENCY_PREEMPTION" } })).toBeGreaterThan(0);
 
-      const rejected = await control.submitCommand(J, { type: "MANUAL_GREEN_REQUEST", phase: "NORTH_SOUTH" });
+      const rejected = await submit(J, { type: "MANUAL_GREEN_REQUEST", phase: "NORTH_SOUTH" });
       expect(rejected).toMatchObject({ kind: "REJECTED", code: "EMERGENCY_ACTIVE" });
 
       await tick(5);
@@ -207,7 +231,7 @@ describe("emergency pre-emption and manual override", () => {
   it(
     "a manual override expires back to AUTOMATIC",
     async () => {
-      await control.submitCommand(J, { type: "MANUAL_GREEN_REQUEST", phase: "EAST_WEST" });
+      await submit(J, { type: "MANUAL_GREEN_REQUEST", phase: "EAST_WEST" });
       expect(await desired()).toEqual(EW_GREEN);
       const j = await junction();
       expect(j.manualExpiresAt).toEqual(new Date(now + 120_000));
@@ -231,12 +255,12 @@ describe("conflicting operator commands", () => {
       await arrive("t1", "NORTH");
       await tick(0); // GREEN NS, AUTOMATIC
 
-      expect((await control.submitCommand(J, { type: "MANUAL_GREEN_REQUEST", phase: "EAST_WEST" })).kind).toBe("ACCEPTED");
+      expect((await submit(J, { type: "MANUAL_GREEN_REQUEST", phase: "EAST_WEST" })).kind).toBe("ACCEPTED");
       expect(await desired()).toEqual(NS_YELLOW); // the first safe step was applied at once
 
-      const conflicting = await control.submitCommand(J, { type: "MANUAL_GREEN_REQUEST", phase: "NORTH_SOUTH" });
+      const conflicting = await submit(J, { type: "MANUAL_GREEN_REQUEST", phase: "NORTH_SOUTH" });
       expect(conflicting).toMatchObject({ kind: "REJECTED", code: "TRANSITION_IN_PROGRESS" });
-      const same = await control.submitCommand(J, { type: "MANUAL_GREEN_REQUEST", phase: "EAST_WEST" });
+      const same = await submit(J, { type: "MANUAL_GREEN_REQUEST", phase: "EAST_WEST" });
       expect(same.kind).toBe("ACCEPTED");
 
       const rows = await prisma.operatorCommand.findMany({ orderBy: { createdAt: "asc" } });
@@ -281,8 +305,8 @@ describe("conflicting operator commands", () => {
   it(
     "makes commands idempotent by request_id, also across instances",
     async () => {
-      const first = await control.submitCommand(J, { type: "MANUAL_GREEN_REQUEST", phase: "EAST_WEST" }, "req-1");
-      const retry = await control.submitCommand(J, { type: "MANUAL_GREEN_REQUEST", phase: "EAST_WEST" }, "req-1");
+      const first = await submit(J, { type: "MANUAL_GREEN_REQUEST", phase: "EAST_WEST" }, "req-1");
+      const retry = await submit(J, { type: "MANUAL_GREEN_REQUEST", phase: "EAST_WEST" }, "req-1");
       expect(first).toMatchObject({ kind: "ACCEPTED", replayed: false });
       expect(retry).toMatchObject({ kind: "ACCEPTED", replayed: true });
       expect(retry.kind === "ACCEPTED" && first.kind === "ACCEPTED" && retry.commandId === first.commandId).toBe(true);
