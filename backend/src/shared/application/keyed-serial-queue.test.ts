@@ -55,6 +55,22 @@ describe("KeyedSerialQueue", () => {
     await expect(next).resolves.toBe("ok");
   });
 
+  it("idle() waits for all work, including work queued while waiting", async () => {
+    const queue = new KeyedSerialQueue();
+    const done: string[] = [];
+    void queue.run("j1", async () => {
+      await delay(20);
+      done.push("a");
+      void queue.run("j2", async () => {
+        await delay(20);
+        done.push("b");
+      });
+    });
+    await queue.idle();
+    expect(done).toEqual(["a", "b"]);
+    expect(queue.activeKeys).toBe(0);
+  });
+
   it("forgets idle keys", async () => {
     const queue = new KeyedSerialQueue();
     await queue.run("j1", async () => undefined);

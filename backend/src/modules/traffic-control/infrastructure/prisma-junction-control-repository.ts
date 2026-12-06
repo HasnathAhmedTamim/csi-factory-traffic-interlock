@@ -109,6 +109,8 @@ export class PrismaJunctionControlRepository implements JunctionControlRepositor
         where: { id: command.junctionId, nextEvaluationAt: command.timeoutAt },
         data: { nextEvaluationAt: timeoutAt },
       }),
+      // A visible change (command timestamps), so live dashboards re-read the junction.
+      this.prisma.junction.update({ where: { id: command.junctionId }, data: { version: { increment: 1 } } }),
     ]);
   }
 

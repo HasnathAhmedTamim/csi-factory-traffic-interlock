@@ -24,4 +24,9 @@ export class KeyedSerialQueue {
   get activeKeys(): number {
     return this.tails.size;
   }
+
+  /** Resolves once no work is queued or running for any key (including work queued meanwhile). */
+  async idle(): Promise<void> {
+    while (this.tails.size > 0) await Promise.all(this.tails.values());
+  }
 }

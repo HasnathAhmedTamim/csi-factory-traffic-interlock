@@ -141,6 +141,7 @@ export class JunctionControlService {
   private pollTimer: NodeJS.Timeout | null = null;
   private polling = false;
   private commandListener: (command: IssuedCommand) => void = () => {};
+  private changeListener: (junctionId: string) => void = () => {};
 
   constructor(
     private readonly repository: JunctionControlRepository,
@@ -152,6 +153,11 @@ export class JunctionControlService {
   /** Receives every controller command after it has been committed (the controller link). */
   onCommandIssued(listener: (command: IssuedCommand) => void): void {
     this.commandListener = listener;
+  }
+
+  /** Notified after any committed change to a junction (state, commands or audit history). */
+  onChange(listener: (junctionId: string) => void): void {
+    this.changeListener = listener;
   }
 
   /**
@@ -175,6 +181,13 @@ export class JunctionControlService {
         this.commandListener(command);
       } catch (error) {
         this.logError(`Dispatching controller command ${command.id} failed`, error);
+      }
+    }
+    if (applied?.change) {
+      try {
+        this.changeListener(junctionId);
+      } catch (error) {
+        this.logError(`Change notification for junction ${junctionId} failed`, error);
       }
     }
     return applied;
@@ -379,6 +392,11 @@ export class JunctionControlService {
   stop(): void {
     if (this.pollTimer) clearInterval(this.pollTimer);
     this.pollTimer = null;
+  }
+
+  /** Resolves once all queued and running junction work has finished (graceful shutdown, tests). */
+  drain(): Promise<void> {
+    return this.junctionQueue.idle();
   }
 
   async pollOnce(): Promise<void> {
