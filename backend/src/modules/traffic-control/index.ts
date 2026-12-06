@@ -10,8 +10,11 @@ export {
   DuplicateRequestError,
   JunctionControlService,
   type CommandResult,
+  type ControllerResponseInput,
+  type ControllerResponseResult,
   type ControlSnapshot,
   type EvaluationResult,
+  type IssuedCommand,
   type JunctionControlRepository,
 } from "./application/junction-control-service.js";
 export { PrismaJunctionControlRepository } from "./infrastructure/prisma-junction-control-repository.js";

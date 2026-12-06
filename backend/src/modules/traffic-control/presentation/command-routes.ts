@@ -34,6 +34,18 @@ export function toControlStateDto(state: ControlState) {
     aspect: { stage: aspect.stage, phase: aspect.stage === "ALL_RED" ? null : aspect.phase, since: since.toISOString() },
     target_phase: target,
     desired_signals: signalsFor(aspect),
+    actual_signals: state.actual,
+    controller: {
+      status: state.controllerStatus,
+      pending_command: state.pendingCommand
+        ? {
+            id: state.pendingCommand.id,
+            target_signals: state.pendingCommand.target,
+            timeout_at: state.pendingCommand.timeoutAt.toISOString(),
+          }
+        : null,
+    },
+    degraded_reason: state.degradedReason,
     manual: state.manualPhase
       ? { phase: state.manualPhase, expires_at: state.manualExpiresAt?.toISOString() ?? null }
       : null,
