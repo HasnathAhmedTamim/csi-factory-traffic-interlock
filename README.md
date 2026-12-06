@@ -10,6 +10,7 @@ Built for the CSI Smart Tech technical assessment.
 ```text
 backend/    Express + TypeScript API, Prisma schema, Vitest/Supertest tests
 frontend/   Next.js (App Router) + Tailwind CSS + shadcn/ui operator console
+docs/       OpenAPI 3.1 specification of the API
 ```
 
 npm workspaces manage both apps from the repository root.
@@ -51,6 +52,23 @@ npm run db:seed -w backend
 npm run dev:backend    # API on http://localhost:4000  (health: GET /api/health)
 npm run dev:frontend   # Operator console on http://localhost:3000
 ```
+
+## API
+
+The full API (requests, responses, error cases and the safety rules behind them) is documented in
+[docs/openapi.yaml](docs/openapi.yaml). Import it into Postman, Insomnia or Swagger UI to try the endpoints.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/health` | API and database health |
+| `POST` / `GET` | `/api/junctions` | Create / list junctions |
+| `GET` | `/api/junctions/:id` | Current state: desired vs actual signals, queues, mode, controller |
+| `GET` | `/api/junctions/:id/history` | Audit history, filterable by `event_type`, `direction`, `mode` |
+| `GET` | `/api/junctions/:id/stream` | Live updates (Server-Sent Events) |
+| `POST` | `/api/telemetry/events` | `VEHICLE_ARRIVED` / `VEHICLE_CLEARED` |
+| `POST` | `/api/junctions/:id/commands` | `MANUAL_GREEN_REQUEST` / `RETURN_TO_AUTOMATIC` |
+| `POST` | `/api/controller/ack` | Controller `ACK` / `NACK` / `OFFLINE` / delayed ACK |
+| `GET` / `PUT` | `/api/controller/simulation/:id` | Simulated PLC mode (`AUTO_ACK` / `MANUAL`) |
 
 ## Checks
 

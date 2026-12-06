@@ -1,0 +1,681 @@
+openapi: 3.1.0
+info:
+  title: CSI Factory Traffic & Bay Interlock API
+  version: 1.0.0
+  description: |
+    REST + Server-Sent Events API of the traffic interlock backend.
+
+    **Safety model (enforced by the backend, not the UI)**
+    - NORTH+SOUTH and EAST+WEST are conflicting phases; they are never non-RED at the same time.
+    - Every phase change runs GREEN → YELLOW (5 s) → ALL_RED (2 s) → GREEN.
+    - Clients send *intents* (telemetry, `MANUAL_GREEN_REQUEST`, `RETURN_TO_AUTOMATIC`); signal
+      colors can never be written. Unknown request fields are rejected with 400.
+    - `desired` signals are what the backend commanded; `actual` signals change only when the
+      controller acknowledges a command. `actual: null` means not verified.
+    - NACK, OFFLINE, timeout or a mismatching ACK puts the junction in `DEGRADED` (fail-safe:
+      clears to ALL_RED and holds).
+
+    **Errors** always have the shape `{ "error": { "code", "message", "details"? } }`.
+
+    All names in requests and responses are snake_case. Times are ISO-8601 UTC strings.
+servers:
+  - url: http://localhost:4000
+    description: Local development
+# No authentication: out of scope for this assessment (see README). Declared explicitly.
+security: []
+tags:
+  - name: Health
+    description: Liveness of the API and its database
+  - name: Junctions
+    description: Create, list and inspect junctions
+  - name: Telemetry
+    description: Vehicle arrival and clearance events
+  - name: Commands
+    description: Operator intents (manual GREEN, return to automatic)
+  - name: Controller
+    description: Controller (PLC) responses and the simulated PLC
+  - name: Audit
+    description: Immutable operational history
+  - name: Realtime
+    description: Server-Sent Events for live dashboards
+
+paths:
+  /api/health:
+    get:
+      operationId: getHealth
+      tags: [Health]
+      summary: API and database health
+      responses:
+        "200":
+          description: API and database reachable
+          content:
+            application/json:
+              example: { status: ok, database: up }
+        "503":
+          description: Database unreachable
+          content:
+            application/json:
+              example: { status: degraded, database: down }
+
+  /api/junctions:
+    post:
+      operationId: createJunction
+      tags: [Junctions]
+      summary: Create a junction
+      description: |
+        Creates a junction with four RED approaches and unverified actual signals. The backend
+        immediately synchronises it with its controller (an ALL_RED command); it serves traffic only
+        after the controller has confirmed ALL_RED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateJunction" }
+            example: { id: bay-7, name: Bay 7, min_green_seconds: 12 }
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location: { schema: { type: string }, example: /api/junctions/bay-7 }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Junction" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409":
+          description: Id already in use
+          content:
+            application/json:
+              example: { error: { code: JUNCTION_EXISTS, message: Junction bay-7 already exists } }
+    get:
+      operationId: listJunctions
+      tags: [Junctions]
+      summary: List junctions
+      responses:
+        "200":
+          description: All junctions, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/JunctionSummary" } }
+              example:
+                items:
+                  - id: junction-a
+                    name: Junction A
+                    mode: AUTOMATIC
+                    controller_status: ONLINE
+                    aspect: { stage: GREEN, phase: NORTH_SOUTH }
+                    waiting_vehicles: 3
+                    version: 42
+                    created_at: "2026-12-06T15:00:00.000Z"
+
+  /api/junctions/{id}:
+    get:
+      operationId: getJunction
+      tags: [Junctions]
+      summary: Current junction state
+      description: Signals (desired vs actual), queues, mode, controller status and pending command.
+      parameters: [{ $ref: "#/components/parameters/JunctionId" }]
+      responses:
+        "200":
+          description: Junction state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Junction" }
+        "404": { $ref: "#/components/responses/JunctionNotFound" }
+
+  /api/junctions/{id}/history:
+    get:
+      operationId: getJunctionHistory
+      tags: [Audit]
+      summary: Audit history (immutable), newest first
+      parameters:
+        - { $ref: "#/components/parameters/JunctionId" }
+        - name: event_type
+          in: query
+          description: One event type or a comma-separated list.
+          schema: { type: string }
+          example: TELEMETRY_APPLIED,EMERGENCY_PREEMPTION
+        - name: direction
+          in: query
+          schema: { $ref: "#/components/schemas/Direction" }
+        - name: mode
+          in: query
+          description: Junction mode at the time the entry was written.
+          schema: { $ref: "#/components/schemas/OperatingMode" }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: before_id
+          in: query
+          description: Cursor; pass `next_before_id` from the previous page.
+          schema: { type: string, pattern: "^[0-9]+$" }
+      responses:
+        "200":
+          description: One page of entries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AuditEntry" } }
+                  next_before_id: { type: [string, "null"] }
+              example:
+                items:
+                  - id: "1842"
+                    event_type: EMERGENCY_PREEMPTION
+                    direction: null
+                    mode: EMERGENCY
+                    message: Target NORTH_SOUTH → EAST_WEST (EMERGENCY)
+                    data: { from: NORTH_SOUTH, to: EAST_WEST, reason: EMERGENCY }
+                    created_at: "2026-12-06T16:03:11.204Z"
+                next_before_id: "1842"
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/JunctionNotFound" }
+
+  /api/junctions/{id}/stream:
+    get:
+      operationId: streamJunction
+      tags: [Realtime]
+      summary: Live junction updates (Server-Sent Events)
+      description: |
+        Sends `event: junction` with the full junction state (same body as `GET /api/junctions/{id}`)
+        immediately, and again after every committed change (telemetry, commands, signal steps,
+        controller responses). Changes made by other backend instances are picked up by version
+        polling every 3 s. A `: ping` comment is sent every 15 s. `event: error` is sent if the
+        junction disappears. Clients should use `EventSource`, which reconnects automatically.
+      parameters: [{ $ref: "#/components/parameters/JunctionId" }]
+      responses:
+        "200":
+          description: Event stream
+          content:
+            text/event-stream:
+              example: |
+                retry: 3000
+
+                event: junction
+                data: {"id":"junction-a","mode":"AUTOMATIC","version":43,"signals":{...},...}
+
+        "404": { $ref: "#/components/responses/JunctionNotFound" }
+
+  /api/telemetry/events:
+    post:
+      operationId: ingestTelemetryEvent
+      tags: [Telemetry]
+      summary: Ingest a vehicle event
+      description: |
+        - Idempotent by `event_id`: an identical retry returns 200 with `duplicate: true` and applies
+          nothing; the same `event_id` with different content is rejected with 409.
+        - `sequence_no` is ordered per vehicle per junction. An event that is not newer than the last
+          one seen for that vehicle is stored with outcome `IGNORED_STALE` and changes nothing.
+        - A clearance for a vehicle that is not waiting has outcome `IGNORED_NO_EFFECT`; queues never
+          go negative.
+        - An applied event re-evaluates the junction (e.g. an `EMERGENCY` vehicle pre-empts).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TelemetryEvent" }
+            examples:
+              arrival:
+                value:
+                  event_id: evt-000123
+                  junction_id: junction-a
+                  vehicle_id: truck-7
+                  vehicle_type: TRUCK
+                  direction: NORTH
+                  event_type: VEHICLE_ARRIVED
+                  sequence_no: 1
+                  timestamp: "2026-12-06T16:00:00.000Z"
+              emergency:
+                value:
+                  event_id: evt-000124
+                  junction_id: junction-a
+                  vehicle_id: ambulance-1
+                  vehicle_type: EMERGENCY
+                  direction: EAST
+                  event_type: VEHICLE_ARRIVED
+                  sequence_no: 1
+                  timestamp: "2026-12-06T16:00:02.000Z"
+      responses:
+        "201":
+          description: Stored (applied or ignored by policy)
+          content:
+            application/json:
+              example:
+                event_id: evt-000123
+                duplicate: false
+                outcome: APPLIED
+                note: vehicle joined the NORTH queue
+                junction_version: 57
+                queues:
+                  NORTH: { total: 1, by_type: { EMERGENCY: 0, TRUCK: 1, FORKLIFT: 0, EMPLOYEE_VEHICLE: 0 }, oldest_arrived_at: "2026-12-06T16:00:00.000Z" }
+                  SOUTH: { total: 0, by_type: { EMERGENCY: 0, TRUCK: 0, FORKLIFT: 0, EMPLOYEE_VEHICLE: 0 }, oldest_arrived_at: null }
+                  EAST: { total: 0, by_type: { EMERGENCY: 0, TRUCK: 0, FORKLIFT: 0, EMPLOYEE_VEHICLE: 0 }, oldest_arrived_at: null }
+                  WEST: { total: 0, by_type: { EMERGENCY: 0, TRUCK: 0, FORKLIFT: 0, EMPLOYEE_VEHICLE: 0 }, oldest_arrived_at: null }
+        "200":
+          description: Duplicate of an earlier event (nothing applied again)
+          content:
+            application/json:
+              example: { event_id: evt-000123, duplicate: true, outcome: APPLIED, note: vehicle joined the NORTH queue }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/JunctionNotFound" }
+        "409":
+          description: event_id reused for a different event
+          content:
+            application/json:
+              example: { error: { code: EVENT_ID_CONFLICT, message: event_id evt-000123 was already used for a different event } }
+
+  /api/junctions/{id}/commands:
+    post:
+      operationId: sendOperatorCommand
+      tags: [Commands]
+      summary: Send an operator intent
+      description: |
+        Intents never set signal colors; an accepted manual request becomes the target of the safety
+        state machine and is served through YELLOW and ALL_RED.
+
+        Arbitration (commands for a junction are processed one at a time):
+        - `MANUAL_GREEN_REQUEST` is accepted when the junction is at rest, or when it asks for the
+          phase a transition is already moving to. Otherwise 409 `TRANSITION_IN_PROGRESS`.
+        - During `EMERGENCY` every command gets 409 `EMERGENCY_ACTIVE`; an emergency vehicle
+          supersedes an active manual override.
+        - During `DEGRADED`, `RETURN_TO_AUTOMATIC` is accepted only once the controller is ONLINE
+          and ALL_RED is confirmed; otherwise 409 `JUNCTION_DEGRADED`.
+        - A manual override expires after the junction's `manual_override_seconds`.
+        - `request_id` makes a command idempotent: a retry returns the original outcome (200).
+        Rejected commands are recorded in the audit history.
+      parameters: [{ $ref: "#/components/parameters/JunctionId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OperatorCommand" }
+            examples:
+              manualByPhase: { value: { type: MANUAL_GREEN_REQUEST, phase: EAST_WEST, request_id: op-17 } }
+              manualByDirection: { value: { type: MANUAL_GREEN_REQUEST, direction: NORTH } }
+              returnToAutomatic: { value: { type: RETURN_TO_AUTOMATIC } }
+      responses:
+        "202":
+          description: Accepted; signals change asynchronously
+          content:
+            application/json:
+              example:
+                command_id: 5e7aad85-6eef-43bc-bf3f-5f239c496f98
+                request_id: op-17
+                type: MANUAL_GREEN_REQUEST
+                status: ACCEPTED
+                replayed: false
+                note: Manual GREEN for EAST_WEST until 2026-12-06T17:17:39.307Z
+                junction:
+                  mode: MANUAL
+                  aspect: { stage: YELLOW, phase: NORTH_SOUTH, since: "2026-12-06T17:15:39.307Z" }
+                  target_phase: EAST_WEST
+                  desired_signals: { NORTH: YELLOW, SOUTH: YELLOW, EAST: RED, WEST: RED }
+                  actual_signals: { NORTH: GREEN, SOUTH: GREEN, EAST: RED, WEST: RED }
+                  controller: { status: ONLINE, pending_command: { id: null, target_signals: { NORTH: YELLOW, SOUTH: YELLOW, EAST: RED, WEST: RED }, timeout_at: "2026-12-06T17:15:44.307Z" } }
+                  degraded_reason: null
+                  manual: { phase: EAST_WEST, expires_at: "2026-12-06T17:17:39.307Z" }
+        "200":
+          description: Replay of an earlier command with the same request_id
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/JunctionNotFound" }
+        "409":
+          description: Rejected by arbitration (TRANSITION_IN_PROGRESS, EMERGENCY_ACTIVE or JUNCTION_DEGRADED)
+          content:
+            application/json:
+              example:
+                error:
+                  code: TRANSITION_IN_PROGRESS
+                  message: A transition to EAST_WEST is in progress; retry when it has completed
+                  details: { command_id: 1bec3655-f06e-4c7a-965c-b79c607ceef8, replayed: false }
+
+  /api/controller/ack:
+    post:
+      operationId: postControllerResponse
+      tags: [Controller]
+      summary: Controller response (ACK, NACK, OFFLINE, delayed ACK)
+      description: |
+        Used by the (simulated) PLC. Only the currently pending command can change state, and only
+        if its response arrived before the command's timeout (the window starts when the command is
+        dispatched). Duplicate and late responses are recorded and ignored (200, `applied: false`).
+        - ACK sets `actual` to `reported_signals` (default: the command's target). An ACK whose
+          reported signals differ from the command, or conflict, makes the junction DEGRADED; a
+          conflicting report is never stored as actual.
+        - NACK and OFFLINE make the junction DEGRADED.
+        - `delay_ms` simulates a delayed ACK: the response is delivered later (202) without blocking.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ControllerAck" }
+            examples:
+              ack: { value: { command_id: 6db849f9-34da-43c9-b0a6-eadfeab71b04, status: ACK } }
+              delayedAck: { value: { command_id: 6db849f9-34da-43c9-b0a6-eadfeab71b04, status: ACK, delay_ms: 3000 } }
+              nack: { value: { command_id: 6db849f9-34da-43c9-b0a6-eadfeab71b04, status: NACK } }
+              mismatch:
+                value:
+                  command_id: 6db849f9-34da-43c9-b0a6-eadfeab71b04
+                  status: ACK
+                  reported_signals: { NORTH: GREEN, SOUTH: GREEN, EAST: RED, WEST: RED }
+      responses:
+        "200":
+          description: Applied, or ignored as duplicate/late
+          content:
+            application/json:
+              examples:
+                applied:
+                  value: { command_id: 6db849f9-34da-43c9-b0a6-eadfeab71b04, status: ACK, applied: true, junction: { id: junction-a, mode: AUTOMATIC } }
+                ignored:
+                  value:
+                    command_id: 6db849f9-34da-43c9-b0a6-eadfeab71b04
+                    status: ACK
+                    applied: false
+                    ignored: LATE
+                    message: Response for command 6db849f9-… arrived after it was TIMED_OUT; ignored
+        "202":
+          description: Delayed response scheduled
+          content:
+            application/json:
+              example: { command_id: 6db849f9-34da-43c9-b0a6-eadfeab71b04, status: ACK, scheduled: true, delay_ms: 3000 }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404":
+          description: Unknown command id
+          content:
+            application/json:
+              example: { error: { code: UNKNOWN_COMMAND, message: Controller command 00000000-0000-4000-8000-000000000000 does not exist } }
+        "409":
+          description: junction_id does not match the command
+          content:
+            application/json:
+              example: { error: { code: JUNCTION_MISMATCH, message: Command 6db849f9-… belongs to junction junction-a } }
+
+  /api/controller/simulation/{id}:
+    parameters: [{ $ref: "#/components/parameters/JunctionId" }]
+    get:
+      operationId: getPlcSimulationMode
+      tags: [Controller]
+      summary: Simulated PLC mode for a junction
+      responses:
+        "200":
+          description: Current mode (AUTO_ACK by default; in memory, resets on restart)
+          content:
+            application/json:
+              example: { junction_id: junction-a, mode: AUTO_ACK }
+    put:
+      operationId: setPlcSimulationMode
+      tags: [Controller]
+      summary: Switch the simulated PLC mode
+      description: |
+        `AUTO_ACK` acknowledges every command after ~300 ms. `MANUAL` leaves commands pending until a
+        response is posted to `/api/controller/ack` (to simulate NACK, OFFLINE, delays and timeouts).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mode]
+              properties:
+                mode: { type: string, enum: [AUTO_ACK, MANUAL] }
+            example: { mode: MANUAL }
+      responses:
+        "200":
+          description: Mode set
+          content:
+            application/json:
+              example: { junction_id: junction-a, mode: MANUAL }
+        "400": { $ref: "#/components/responses/ValidationError" }
+
+components:
+  parameters:
+    JunctionId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,39}$" }
+      example: junction-a
+
+  responses:
+    ValidationError:
+      description: Malformed JSON or invalid fields
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Request validation failed
+              details:
+                - { path: vehicle_type, message: 'Invalid option: expected one of "EMERGENCY"|"TRUCK"|"FORKLIFT"|"EMPLOYEE_VEHICLE"' }
+                - { path: "", message: 'Unrecognized key: "signals"' }
+    JunctionNotFound:
+      description: Unknown junction
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: { code: JUNCTION_NOT_FOUND, message: Junction nowhere does not exist } }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: {}
+    Direction: { type: string, enum: [NORTH, SOUTH, EAST, WEST] }
+    Phase: { type: string, enum: [NORTH_SOUTH, EAST_WEST] }
+    SignalColor: { type: string, enum: [RED, YELLOW, GREEN] }
+    OperatingMode: { type: string, enum: [AUTOMATIC, MANUAL, EMERGENCY, DEGRADED] }
+    ControllerStatus: { type: string, enum: [UNKNOWN, ONLINE, OFFLINE] }
+    VehicleType:
+      type: string
+      description: Priority order EMERGENCY > TRUCK > FORKLIFT > EMPLOYEE_VEHICLE
+      enum: [EMERGENCY, TRUCK, FORKLIFT, EMPLOYEE_VEHICLE]
+    SignalSet:
+      type: object
+      required: [NORTH, SOUTH, EAST, WEST]
+      properties:
+        NORTH: { $ref: "#/components/schemas/SignalColor" }
+        SOUTH: { $ref: "#/components/schemas/SignalColor" }
+        EAST: { $ref: "#/components/schemas/SignalColor" }
+        WEST: { $ref: "#/components/schemas/SignalColor" }
+
+    CreateJunction:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,39}$" }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        min_green_seconds: { type: integer, minimum: 1, maximum: 600, default: 10 }
+        starvation_threshold_seconds: { type: integer, minimum: 10, maximum: 3600, default: 60 }
+        manual_override_seconds: { type: integer, minimum: 10, maximum: 3600, default: 120 }
+        command_timeout_seconds: { type: integer, minimum: 1, maximum: 60, default: 5 }
+
+    JunctionSummary:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        mode: { $ref: "#/components/schemas/OperatingMode" }
+        controller_status: { $ref: "#/components/schemas/ControllerStatus" }
+        aspect:
+          type: object
+          properties:
+            stage: { type: string, enum: [GREEN, YELLOW, ALL_RED] }
+            phase: { oneOf: [{ $ref: "#/components/schemas/Phase" }, { type: "null" }] }
+        waiting_vehicles: { type: integer }
+        version: { type: integer, description: Incremented on every committed change }
+        created_at: { type: string, format: date-time }
+
+    Junction:
+      allOf:
+        - $ref: "#/components/schemas/JunctionSummary"
+        - type: object
+          properties:
+            config:
+              type: object
+              properties:
+                min_green_seconds: { type: integer }
+                starvation_threshold_seconds: { type: integer }
+                manual_override_seconds: { type: integer }
+                command_timeout_seconds: { type: integer }
+                yellow_seconds: { type: integer, const: 5 }
+                all_red_seconds: { type: integer, const: 2 }
+            aspect:
+              type: object
+              properties:
+                since: { type: string, format: date-time }
+            target_phase: { oneOf: [{ $ref: "#/components/schemas/Phase" }, { type: "null" }] }
+            next_evaluation_at: { type: [string, "null"], format: date-time }
+            signals:
+              type: object
+              description: Per direction; `actual` is null until confirmed by the controller.
+              additionalProperties:
+                type: object
+                properties:
+                  desired: { $ref: "#/components/schemas/SignalColor" }
+                  actual: { oneOf: [{ $ref: "#/components/schemas/SignalColor" }, { type: "null" }] }
+                  actual_confirmed_at: { type: [string, "null"], format: date-time }
+            queues:
+              type: object
+              additionalProperties:
+                type: object
+                properties:
+                  total: { type: integer, minimum: 0 }
+                  by_type: { type: object, additionalProperties: { type: integer } }
+                  oldest_arrived_at: { type: [string, "null"], format: date-time }
+            controller:
+              type: object
+              properties:
+                status: { $ref: "#/components/schemas/ControllerStatus" }
+                pending_command:
+                  oneOf:
+                    - type: "null"
+                    - type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        target_signals: { $ref: "#/components/schemas/SignalSet" }
+                        sent_at: { type: string, format: date-time }
+                        timeout_at: { type: string, format: date-time }
+                        response_received_at: { type: [string, "null"], format: date-time }
+            degraded_reason: { type: [string, "null"], example: "CONTROLLER_TIMEOUT: command not acknowledged within 5 s" }
+            manual:
+              oneOf:
+                - type: "null"
+                - type: object
+                  properties:
+                    phase: { $ref: "#/components/schemas/Phase" }
+                    expires_at: { type: [string, "null"], format: date-time }
+            updated_at: { type: string, format: date-time }
+      example:
+        id: junction-a
+        name: Junction A
+        mode: AUTOMATIC
+        controller_status: ONLINE
+        aspect: { stage: GREEN, phase: NORTH_SOUTH, since: "2026-12-06T16:00:05.120Z" }
+        waiting_vehicles: 2
+        version: 61
+        created_at: "2026-12-06T15:00:00.000Z"
+        config: { min_green_seconds: 10, starvation_threshold_seconds: 60, manual_override_seconds: 120, command_timeout_seconds: 5, yellow_seconds: 5, all_red_seconds: 2 }
+        target_phase: NORTH_SOUTH
+        next_evaluation_at: "2026-12-06T16:00:15.120Z"
+        signals:
+          NORTH: { desired: GREEN, actual: GREEN, actual_confirmed_at: "2026-12-06T16:00:05.120Z" }
+          SOUTH: { desired: GREEN, actual: GREEN, actual_confirmed_at: "2026-12-06T16:00:05.120Z" }
+          EAST: { desired: RED, actual: RED, actual_confirmed_at: "2026-12-06T16:00:05.120Z" }
+          WEST: { desired: RED, actual: RED, actual_confirmed_at: "2026-12-06T16:00:05.120Z" }
+        queues:
+          NORTH: { total: 1, by_type: { EMERGENCY: 0, TRUCK: 1, FORKLIFT: 0, EMPLOYEE_VEHICLE: 0 }, oldest_arrived_at: "2026-12-06T15:59:58.000Z" }
+          SOUTH: { total: 0, by_type: { EMERGENCY: 0, TRUCK: 0, FORKLIFT: 0, EMPLOYEE_VEHICLE: 0 }, oldest_arrived_at: null }
+          EAST: { total: 1, by_type: { EMERGENCY: 0, TRUCK: 0, FORKLIFT: 1, EMPLOYEE_VEHICLE: 0 }, oldest_arrived_at: "2026-12-06T16:00:01.000Z" }
+          WEST: { total: 0, by_type: { EMERGENCY: 0, TRUCK: 0, FORKLIFT: 0, EMPLOYEE_VEHICLE: 0 }, oldest_arrived_at: null }
+        controller: { status: ONLINE, pending_command: null }
+        degraded_reason: null
+        manual: null
+        updated_at: "2026-12-06T16:00:05.900Z"
+
+    TelemetryEvent:
+      type: object
+      additionalProperties: false
+      required: [event_id, junction_id, vehicle_id, vehicle_type, direction, event_type, sequence_no, timestamp]
+      properties:
+        event_id: { type: string, minLength: 1, maxLength: 100, description: Unique; used for deduplication }
+        junction_id: { type: string }
+        vehicle_id: { type: string, minLength: 1, maxLength: 64 }
+        vehicle_type: { $ref: "#/components/schemas/VehicleType" }
+        direction: { $ref: "#/components/schemas/Direction" }
+        event_type: { type: string, enum: [VEHICLE_ARRIVED, VEHICLE_CLEARED] }
+        sequence_no: { type: integer, minimum: 0, maximum: 2147483647, description: Ordered per vehicle per junction }
+        timestamp: { type: string, format: date-time, description: With a timezone; at most 5 minutes in the future }
+
+    OperatorCommand:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [type]
+          description: Exactly one of phase or direction.
+          properties:
+            type: { const: MANUAL_GREEN_REQUEST }
+            phase: { $ref: "#/components/schemas/Phase" }
+            direction: { $ref: "#/components/schemas/Direction" }
+            request_id: { type: string, maxLength: 100 }
+        - type: object
+          additionalProperties: false
+          required: [type]
+          properties:
+            type: { const: RETURN_TO_AUTOMATIC }
+            request_id: { type: string, maxLength: 100 }
+
+    ControllerAck:
+      type: object
+      additionalProperties: false
+      required: [command_id, status]
+      properties:
+        command_id: { type: string, format: uuid }
+        junction_id: { type: string, description: Optional; must match the command's junction }
+        status: { type: string, enum: [ACK, NACK, OFFLINE] }
+        delay_ms: { type: integer, minimum: 0, maximum: 60000, default: 0 }
+        reported_signals: { $ref: "#/components/schemas/SignalSet" }
+
+    AuditEntry:
+      type: object
+      properties:
+        id: { type: string, description: Monotonic; use as the paging cursor }
+        event_type:
+          type: string
+          enum:
+            - JUNCTION_CREATED
+            - TELEMETRY_APPLIED
+            - TELEMETRY_DUPLICATE
+            - TELEMETRY_IGNORED
+            - OPERATOR_COMMAND_ACCEPTED
+            - OPERATOR_COMMAND_REJECTED
+            - MODE_CHANGED
+            - TRANSITION_STARTED
+            - TRANSITION_STAGE_CHANGED
+            - TRANSITION_COMPLETED
+            - TRANSITION_ABORTED
+            - CONTROLLER_COMMAND_SENT
+            - CONTROLLER_ACK
+            - CONTROLLER_NACK
+            - CONTROLLER_OFFLINE
+            - CONTROLLER_TIMEOUT
+            - CONTROLLER_RESPONSE_IGNORED
+            - CONTROLLER_COMMAND_SUPERSEDED
+            - MANUAL_OVERRIDE_EXPIRED
+            - EMERGENCY_PREEMPTION
+            - RECOVERY
+        direction: { oneOf: [{ $ref: "#/components/schemas/Direction" }, { type: "null" }] }
+        mode: { $ref: "#/components/schemas/OperatingMode" }
+        message: { type: string }
+        data: {}
+        created_at: { type: string, format: date-time }
