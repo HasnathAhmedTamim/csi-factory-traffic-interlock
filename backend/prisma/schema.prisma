@@ -144,13 +144,24 @@ model Junction {
 
   mode             OperatingMode    @default(AUTOMATIC)
   controllerStatus ControllerStatus @default(UNKNOWN)
+
+  // Signal state machine (see traffic-control/domain/signal-timeline.ts).
+  /// Current aspect stage; with `activePhase` it forms GREEN(p), YELLOW(p) or ALL_RED.
+  aspectStage      TransitionStage @default(ALL_RED)
   /// Phase currently holding GREEN or YELLOW; null while ALL_RED.
   activePhase      Phase?
+  /// When the current aspect started (clearance intervals are measured from here).
+  aspectSince      DateTime        @default(now())
+  /// Phase the state machine is moving to; null means hold ALL_RED.
+  targetPhase      Phase?
+  /// When the junction next needs evaluating (timers); polled so it survives restarts.
+  nextEvaluationAt DateTime?
+
   /// Manual override target and expiry (MANUAL mode only).
-  manualPhase      Phase?
-  manualExpiresAt  DateTime?
+  manualPhase     Phase?
+  manualExpiresAt DateTime?
   /// Why the junction is DEGRADED (fail-safe), if it is.
-  degradedReason   String?
+  degradedReason  String?
 
   // Configuration (seconds). YELLOW (5 s) and ALL_RED (2 s) are fixed safety constants, not configurable.
   minGreenSeconds            Int @default(10)
@@ -170,6 +181,7 @@ model Junction {
   controllerCommands ControllerCommand[]
   auditLogs          AuditLog[]
 
+  @@index([nextEvaluationAt])
   @@map("junctions")
 }
 
@@ -237,7 +249,8 @@ model PhaseTransition {
   id          String           @id @default(uuid()) @db.Uuid
   junctionId  String
   fromPhase   Phase?
-  toPhase     Phase
+  /// Phase being served at the end; null when clearing to a fail-safe ALL_RED hold.
+  toPhase     Phase?
   reason      TransitionReason
   stage       TransitionStage
   status      TransitionStatus @default(IN_PROGRESS)

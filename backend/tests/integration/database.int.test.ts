@@ -210,10 +210,23 @@ describe("transitions and controller commands", () => {
     await expect(prisma.phaseTransition.create({ data: transition() })).resolves.toBeDefined();
   });
 
-  it("rejects a transition to the phase it starts from", async () => {
+  it("allows a fail-safe transition without a destination phase", async () => {
+    await expect(prisma.phaseTransition.create({ data: { ...transition(), toPhase: null } })).resolves.toBeDefined();
+  });
+
+  it("keeps the junction aspect consistent: ALL_RED exactly when no phase is active", async () => {
     await expect(
-      prisma.phaseTransition.create({ data: { ...transition(), toPhase: "NORTH_SOUTH" } }),
-    ).rejects.toThrow(/phase_transitions_changes_phase/);
+      prisma.junction.update({ where: { id: "junction-a" }, data: { aspectStage: "GREEN" } }),
+    ).rejects.toThrow(/junctions_aspect_consistent/);
+    await expect(
+      prisma.junction.update({ where: { id: "junction-a" }, data: { activePhase: "EAST_WEST" } }),
+    ).rejects.toThrow(/junctions_aspect_consistent/);
+    await expect(
+      prisma.junction.update({
+        where: { id: "junction-a" },
+        data: { aspectStage: "GREEN", activePhase: "EAST_WEST" },
+      }),
+    ).resolves.toBeDefined();
   });
 
   it("allows only one pending controller command per junction and links it to its transition", async () => {
