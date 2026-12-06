@@ -27,6 +27,7 @@ function view(id: string, name = "Junction"): JunctionView {
     queues: emptyQueueSnapshot(),
     pendingCommand: null,
     degradedReason: null,
+    waiting: [],
     manual: null,
   };
 }

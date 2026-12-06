@@ -67,6 +67,13 @@ export function toJunctionDto(j: JunctionView) {
         : null,
     },
     degraded_reason: j.degradedReason,
+    waiting: j.waiting.map((v) => ({
+      vehicle_id: v.vehicleId,
+      vehicle_type: v.vehicleType,
+      direction: v.direction,
+      arrived_at: v.arrivedAt.toISOString(),
+      last_sequence_no: v.lastSequenceNo,
+    })),
     manual: j.manual ? { phase: j.manual.phase, expires_at: iso(j.manual.expiresAt) } : null,
     updated_at: iso(j.updatedAt),
   };

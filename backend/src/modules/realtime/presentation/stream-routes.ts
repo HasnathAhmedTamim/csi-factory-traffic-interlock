@@ -24,8 +24,9 @@ function send(res: Response, event: string, data: unknown): void {
 
 /**
  * GET /api/junctions/:id/stream (Server-Sent Events).
- * Sends `junction` with the full state immediately and after every change; `error` if the
- * junction disappears. The client reconnects automatically (EventSource) after `retry` ms.
+ * Sends `junction` with the full state immediately and after every change; `junction_removed` if
+ * the junction disappears (not named `error`: EventSource uses that name for connection failures).
+ * The client reconnects automatically (EventSource) after `retry` ms.
  */
 export function streamRouter(bus: JunctionChangeBus, source: StreamSource, options: StreamOptions = {}): Router {
   const { debounceMs = 150, pollMs = 3_000, heartbeatMs = 15_000 } = options;
@@ -64,7 +65,7 @@ export function streamRouter(bus: JunctionChangeBus, source: StreamSource, optio
         const snap = await source.snapshot(junctionId);
         if (closed) return;
         if (!snap) {
-          send(res, "error", { code: "JUNCTION_NOT_FOUND" });
+          send(res, "junction_removed", { code: "JUNCTION_NOT_FOUND" });
           res.end();
           return;
         }

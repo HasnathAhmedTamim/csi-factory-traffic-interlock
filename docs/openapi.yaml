@@ -183,8 +183,8 @@ paths:
         Sends `event: junction` with the full junction state (same body as `GET /api/junctions/{id}`)
         immediately, and again after every committed change (telemetry, commands, signal steps,
         controller responses). Changes made by other backend instances are picked up by version
-        polling every 3 s. A `: ping` comment is sent every 15 s. `event: error` is sent if the
-        junction disappears. Clients should use `EventSource`, which reconnects automatically.
+        polling every 3 s. A `: ping` comment is sent every 15 s. `event: junction_removed` is sent if
+        the junction disappears (not `error`, which EventSource reserves for connection failures). Clients should use `EventSource`, which reconnects automatically.
       parameters: [{ $ref: "#/components/parameters/JunctionId" }]
       responses:
         "200":
@@ -568,6 +568,17 @@ components:
                         timeout_at: { type: string, format: date-time }
                         response_received_at: { type: [string, "null"], format: date-time }
             degraded_reason: { type: [string, "null"], example: "CONTROLLER_TIMEOUT: command not acknowledged within 5 s" }
+            waiting:
+              type: array
+              description: Waiting vehicles, oldest first (at most 100). A clearance uses `last_sequence_no + 1`.
+              items:
+                type: object
+                properties:
+                  vehicle_id: { type: string }
+                  vehicle_type: { $ref: "#/components/schemas/VehicleType" }
+                  direction: { $ref: "#/components/schemas/Direction" }
+                  arrived_at: { type: string, format: date-time }
+                  last_sequence_no: { type: integer }
             manual:
               oneOf:
                 - type: "null"
@@ -600,6 +611,9 @@ components:
           WEST: { total: 0, by_type: { EMERGENCY: 0, TRUCK: 0, FORKLIFT: 0, EMPLOYEE_VEHICLE: 0 }, oldest_arrived_at: null }
         controller: { status: ONLINE, pending_command: null }
         degraded_reason: null
+        waiting:
+          - { vehicle_id: truck-7, vehicle_type: TRUCK, direction: NORTH, arrived_at: "2026-12-06T15:59:58.000Z", last_sequence_no: 1 }
+          - { vehicle_id: fork-2, vehicle_type: FORKLIFT, direction: EAST, arrived_at: "2026-12-06T16:00:01.000Z", last_sequence_no: 1 }
         manual: null
         updated_at: "2026-12-06T16:00:05.900Z"
 

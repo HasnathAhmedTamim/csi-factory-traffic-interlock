@@ -112,6 +112,12 @@ describe("junction API", () => {
         expect(body.waiting_vehicles).toBe(3);
         expect(body.queues.NORTH).toMatchObject({ total: 2, by_type: { TRUCK: 1, FORKLIFT: 1 } });
         expect(body.queues.EAST.total).toBe(1);
+        // Waiting vehicles (oldest first) carry what a clearance needs: id and last sequence_no.
+        expect(body.waiting.map((v) => [v.vehicle_id, v.vehicle_type, v.direction, v.last_sequence_no])).toEqual([
+          ["t1", "TRUCK", "NORTH", 1],
+          ["f1", "FORKLIFT", "NORTH", 1],
+          ["c1", "EMPLOYEE_VEHICLE", "EAST", 1],
+        ]);
         expect(body.controller.pending_command!.target_signals).toEqual({ NORTH: "RED", SOUTH: "RED", EAST: "RED", WEST: "RED" });
         const pendingCommand = body.controller.pending_command!;
         expect(Date.parse(pendingCommand.timeout_at!)).toBeGreaterThan(Date.parse(pendingCommand.sent_at!));

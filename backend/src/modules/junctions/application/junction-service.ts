@@ -6,6 +6,7 @@ import type {
   Phase,
   SignalColor,
   SignalSet,
+  VehicleType,
 } from "../../traffic-control/index.js";
 
 export interface NewJunction {
@@ -49,6 +50,8 @@ export interface JunctionView extends JunctionSummary {
     responseReceivedAt: Date | null;
   } | null;
   degradedReason: string | null;
+  /** Waiting vehicles, oldest first (capped); clearance events need their id and last sequence_no. */
+  waiting: Array<{ vehicleId: string; vehicleType: VehicleType; direction: Direction; arrivedAt: Date; lastSequenceNo: number }>;
   manual: { phase: Phase; expiresAt: Date | null } | null;
   updatedAt: Date;
 }

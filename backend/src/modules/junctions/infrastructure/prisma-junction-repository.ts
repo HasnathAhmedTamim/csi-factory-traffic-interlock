@@ -53,9 +53,13 @@ export function findJunctionById(prisma: PrismaClient, id: string): Promise<Junc
   return prisma.junction.findUnique({ where: { id }, ...junctionWithApproaches });
 }
 
+/** Waiting vehicles shown with the junction (oldest first), capped to keep the payload small. */
+export const MAX_LISTED_VEHICLES = 100;
+
 const viewInclude = {
   approaches: true,
   controllerCommands: { where: { status: "PENDING" }, take: 1 },
+  vehicles: { where: { status: "WAITING" }, orderBy: [{ arrivedAt: "asc" }, { vehicleId: "asc" }], take: MAX_LISTED_VEHICLES },
 } satisfies Prisma.JunctionInclude;
 
 type JunctionRow = Prisma.JunctionGetPayload<{ include: typeof viewInclude }>;
@@ -147,6 +151,13 @@ function toView(row: JunctionRow, queues: JunctionView["queues"]): JunctionView 
         }
       : null,
     degradedReason: row.degradedReason,
+    waiting: row.vehicles.map((v) => ({
+      vehicleId: v.vehicleId,
+      vehicleType: v.vehicleType,
+      direction: v.direction,
+      arrivedAt: v.arrivedAt,
+      lastSequenceNo: v.lastSequenceNo,
+    })),
     manual: row.manualPhase ? { phase: row.manualPhase, expiresAt: row.manualExpiresAt } : null,
   };
 }
