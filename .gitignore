@@ -1,0 +1,27 @@
+# dependencies
+node_modules/
+
+# builds
+backend/dist/
+frontend/.next/
+frontend/out/
+*.tsbuildinfo
+frontend/next-env.d.ts
+
+# assessment brief (kept locally, not published)
+CSI_SMART_TECH_REQUIREMENTS.md
+
+# environment (only the .example files are committed)
+.env
+.env.*
+!.env.example
+
+# test output
+coverage/
+test-results/
+playwright-report/
+
+# logs / OS
+*.log
+.DS_Store
+Thumbs.db
