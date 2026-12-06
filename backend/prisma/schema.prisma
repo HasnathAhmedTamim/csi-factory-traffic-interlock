@@ -1,0 +1,11 @@
+// Prisma schema for the CSI Smart Tech traffic interlock system.
+// Domain models are added in Milestone 2.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
