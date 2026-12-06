@@ -43,9 +43,15 @@ export class TelemetryIngestionService {
   constructor(
     private readonly repository: TelemetryRepository,
     private readonly junctionQueue = new KeyedSerialQueue(),
+    /** Called after an event changed a queue (e.g. to re-evaluate the junction's signals). */
+    private readonly onQueueChanged: (junctionId: string) => void = () => {},
   ) {}
 
-  ingest(event: TelemetryEvent): Promise<IngestResult> {
-    return this.junctionQueue.run(event.junctionId, () => this.repository.record(event, decideVehicleUpdate));
+  async ingest(event: TelemetryEvent): Promise<IngestResult> {
+    const result = await this.junctionQueue.run(event.junctionId, () =>
+      this.repository.record(event, decideVehicleUpdate),
+    );
+    if (result.kind === "RECORDED" && result.outcome === "APPLIED") this.onQueueChanged(event.junctionId);
+    return result;
   }
 }
