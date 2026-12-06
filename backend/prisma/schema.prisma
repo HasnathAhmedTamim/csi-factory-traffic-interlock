@@ -130,6 +130,7 @@ enum AuditEventType {
   CONTROLLER_OFFLINE
   CONTROLLER_TIMEOUT
   CONTROLLER_RESPONSE_IGNORED
+  CONTROLLER_COMMAND_SUPERSEDED
   MANUAL_OVERRIDE_EXPIRED
   EMERGENCY_PREEMPTION
   RECOVERY
@@ -288,16 +289,18 @@ model OperatorCommand {
 /// Commands sent to the (simulated) PLC. Signals change in `actual_state` only after a matching ACK.
 /// At most one PENDING command per junction (partial unique index in SQL).
 model ControllerCommand {
-  id            String                  @id @default(uuid()) @db.Uuid
-  junctionId    String
-  transitionId  String?                 @db.Uuid
+  id                 String                  @id @default(uuid()) @db.Uuid
+  junctionId         String
+  transitionId       String?                 @db.Uuid
   /// Target colors for every direction, e.g. {"NORTH":"YELLOW","SOUTH":"YELLOW","EAST":"RED","WEST":"RED"}.
-  targetSignals Json
-  status        ControllerCommandStatus @default(PENDING)
-  sentAt        DateTime                @default(now())
-  timeoutAt     DateTime
-  respondedAt   DateTime?
-  responseNote  String?
+  targetSignals      Json
+  status             ControllerCommandStatus @default(PENDING)
+  sentAt             DateTime                @default(now())
+  timeoutAt          DateTime
+  respondedAt        DateTime?
+  /// When the first response arrived (recorded before it is queued for processing).
+  responseReceivedAt DateTime?
+  responseNote       String?
 
   junction   Junction         @relation(fields: [junctionId], references: [id], onDelete: Restrict)
   transition PhaseTransition? @relation(fields: [transitionId], references: [id], onDelete: Restrict)
