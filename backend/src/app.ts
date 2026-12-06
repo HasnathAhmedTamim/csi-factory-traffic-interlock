@@ -1,11 +1,13 @@
 import cors from "cors";
-import express, { type Express } from "express";
+import express, { type Express, type Router } from "express";
 import { errorHandler, notFoundHandler } from "./shared/presentation/errors.js";
 
 export interface AppDependencies {
   corsOrigins: string[];
   /** Resolves when the database is reachable, rejects otherwise. */
   checkDatabase: () => Promise<void>;
+  /** Feature-module routers, mounted under /api. */
+  apiRouters?: Router[];
 }
 
 /** Builds the Express app. Feature modules register their routers here as they are implemented. */
@@ -24,6 +26,10 @@ export function createApp(deps: AppDependencies): Express {
       res.status(503).json({ status: "degraded", database: "down" });
     }
   });
+
+  for (const router of deps.apiRouters ?? []) {
+    app.use("/api", router);
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);

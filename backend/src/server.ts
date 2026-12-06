@@ -1,16 +1,20 @@
 import { createApp } from "./app.js";
 import { loadEnv } from "./config/env.js";
+import { PrismaTelemetryRepository, TelemetryIngestionService, telemetryRouter } from "./modules/telemetry/index.js";
 import { createPrismaClient } from "./shared/infrastructure/prisma.js";
 
 async function main(): Promise<void> {
   const env = loadEnv();
   const prisma = createPrismaClient(env.DATABASE_URL);
 
+  const telemetry = new TelemetryIngestionService(new PrismaTelemetryRepository(prisma));
+
   const app = createApp({
     corsOrigins: env.CORS_ORIGIN,
     checkDatabase: async () => {
       await prisma.$queryRaw`SELECT 1`;
     },
+    apiRouters: [telemetryRouter(telemetry)],
   });
 
   const server = app.listen(env.PORT, () => {
