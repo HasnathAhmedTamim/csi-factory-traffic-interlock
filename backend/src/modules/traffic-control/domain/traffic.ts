@@ -18,6 +18,15 @@ export type SignalColor = (typeof SIGNAL_COLORS)[number];
 export const OPERATING_MODES = ["AUTOMATIC", "MANUAL", "EMERGENCY", "DEGRADED"] as const;
 export type OperatingMode = (typeof OPERATING_MODES)[number];
 
+/** Vehicle types in priority order (index 0 = highest priority). */
+export const VEHICLE_TYPES = ["EMERGENCY", "TRUCK", "FORKLIFT", "EMPLOYEE_VEHICLE"] as const;
+export type VehicleType = (typeof VEHICLE_TYPES)[number];
+
+/** Lower number = higher priority. */
+export function vehiclePriority(type: VehicleType): number {
+  return VEHICLE_TYPES.indexOf(type);
+}
+
 /** Mandatory clearance intervals. Fixed safety constants, deliberately not configurable. */
 export const YELLOW_DURATION_MS = 5_000;
 export const ALL_RED_DURATION_MS = 2_000;

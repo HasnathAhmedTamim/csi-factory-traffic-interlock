@@ -1,8 +1,6 @@
-import { DIRECTIONS, type Direction } from "../../traffic-control/index.js";
+import { DIRECTIONS, type Direction, type VehicleType } from "../../traffic-control/index.js";
 
-/** Vehicle types in priority order (index 0 = highest priority). */
-export const VEHICLE_TYPES = ["EMERGENCY", "TRUCK", "FORKLIFT", "EMPLOYEE_VEHICLE"] as const;
-export type VehicleType = (typeof VEHICLE_TYPES)[number];
+export { VEHICLE_TYPES, vehiclePriority, type VehicleType } from "../../traffic-control/index.js";
 
 export const TELEMETRY_EVENT_TYPES = ["VEHICLE_ARRIVED", "VEHICLE_CLEARED"] as const;
 export type TelemetryEventType = (typeof TELEMETRY_EVENT_TYPES)[number];
@@ -36,11 +34,6 @@ export interface VehicleDecision {
   note: string;
   /** New vehicle state to persist, or null when nothing changes. */
   next: VehicleState | null;
-}
-
-/** Lower number = higher priority. */
-export function vehiclePriority(type: VehicleType): number {
-  return VEHICLE_TYPES.indexOf(type);
 }
 
 /**
