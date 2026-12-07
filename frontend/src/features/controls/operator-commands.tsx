@@ -2,6 +2,7 @@
 
 import { Hand, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { api } from "@/lib/api";
 import { PHASES, type Junction, type Phase } from "@/lib/types";
 import type { useAction } from "./use-action";
@@ -34,12 +35,11 @@ export function OperatorCommands({ junction, action }: { junction: Junction; act
           const busyElsewhere = !atRest && junction.target_phase !== phase;
           const reason = blockedReason ?? (busyElsewhere ? "Transition in progress" : null);
           return (
-            <Button
+            <ConfirmAction
               key={phase}
-              variant="secondary"
-              disabled={reason !== null || action.isPending(`manual-${phase}`)}
-              title={reason ?? undefined}
-              onClick={() =>
+              title={`Manual GREEN ${LABEL[phase]}?`}
+              description={`Requests GREEN for ${LABEL[phase]} for up to ${junction.config.manual_override_seconds}s. The backend still runs YELLOW → ALL RED → GREEN and waits for the PLC; it rejects the request if it is unsafe.`}
+              onConfirm={() =>
                 action.run(
                   `manual-${phase}`,
                   `Manual GREEN ${LABEL[phase]}`,
@@ -47,22 +47,36 @@ export function OperatorCommands({ junction, action }: { junction: Junction; act
                   (d) => d.note,
                 )
               }
-            >
-              <Hand /> Manual GREEN {LABEL[phase]}
-            </Button>
+              trigger={(open) => (
+                <Button
+                  variant="secondary"
+                  disabled={reason !== null || action.isPending(`manual-${phase}`)}
+                  title={reason ?? undefined}
+                  onClick={open}
+                >
+                  <Hand /> Manual GREEN {LABEL[phase]}
+                </Button>
+              )}
+            />
           );
         })}
       </div>
-      <Button
-        variant="outline"
-        className="w-full"
-        disabled={junction.mode === "EMERGENCY" || action.isPending("return")}
-        onClick={() =>
+      <ConfirmAction
+        title="Return to automatic?"
+        description={
+          junction.mode === "DEGRADED"
+            ? "Leaves fail-safe. The backend accepts this only when the PLC is online and ALL RED is confirmed; otherwise it is rejected."
+            : "Ends manual control. Scheduling by queue priority resumes, through the normal YELLOW → ALL RED → GREEN sequence."
+        }
+        onConfirm={() =>
           action.run("return", "Return to automatic", () => api.command(junction.id, { type: "RETURN_TO_AUTOMATIC" }), (d) => d.note)
         }
-      >
-        <RotateCcw /> Return to automatic
-      </Button>
+        trigger={(open) => (
+          <Button variant="outline" className="w-full" disabled={junction.mode === "EMERGENCY" || action.isPending("return")} onClick={open}>
+            <RotateCcw /> Return to automatic
+          </Button>
+        )}
+      />
       <p className="text-xs text-muted-foreground">
         {blockedReason
           ? `${blockedReason}: manual GREEN is unavailable.${junction.mode === "DEGRADED" ? " Return to automatic is accepted once ALL_RED is confirmed." : ""}`

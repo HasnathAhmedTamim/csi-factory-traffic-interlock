@@ -19,12 +19,44 @@ interface Filters {
 
 const TYPE_STYLE = (type: string) =>
   type.includes("EMERGENCY")
-    ? "text-red-300"
+    ? "text-stop-300"
     : type.includes("NACK") || type.includes("OFFLINE") || type.includes("TIMEOUT") || type.includes("REJECTED")
-      ? "text-amber-300"
+      ? "text-caution-300"
       : type.includes("TELEMETRY")
-        ? "text-sky-300"
+        ? "text-info-300"
         : "text-foreground";
+
+type Tone = "go" | "stop" | "neutral";
+
+/**
+ * The outcome the backend actually recorded with the event (its `data`), never one inferred from the
+ * event type: telemetry `outcome`, an operator command's rejection `code`, or the signals a PLC
+ * `reported`. Null when nothing was recorded; the table then shows a neutral dash.
+ */
+function recordedResult(entry: AuditEntry): { text: string; tone: Tone } | null {
+  const data = entry.data as Record<string, unknown> | null;
+  if (!data || typeof data !== "object") return null;
+  if (typeof data.outcome === "string") return { text: data.outcome, tone: data.outcome === "APPLIED" ? "go" : "neutral" };
+  if (typeof data.code === "string") return { text: data.code, tone: "stop" };
+  if (data.reported && typeof data.reported === "object") {
+    const r = data.reported as Record<string, string>;
+    return { text: `reported ${DIRECTIONS.map((d) => `${d[0]}:${r[d]?.[0] ?? "?"}`).join(" ")}`, tone: "neutral" };
+  }
+  return null;
+}
+
+/** Vehicle id as recorded: in `data` when present, else in the telemetry message ("VEHICLE_ARRIVED TRUCK truck-1: …"). */
+function recordedVehicleId(entry: AuditEntry): string | null {
+  const data = entry.data as Record<string, unknown> | null;
+  if (data && typeof data.vehicleId === "string") return data.vehicleId;
+  return /^VEHICLE_(?:ARRIVED|CLEARED) [A-Z_]+ (\S+?):/.exec(entry.message)?.[1] ?? null;
+}
+
+const RESULT_TONE: Record<Tone, string> = {
+  go: "bg-go-500/15 text-go-300",
+  stop: "bg-stop-500/15 text-stop-300",
+  neutral: "bg-foreground/5 text-muted-foreground",
+};
 
 /** Immutable audit history from the backend, filtered server-side and refreshed on live changes. */
 export function AuditHistory({ junctionId, version }: { junctionId: string; version: number | null }) {
@@ -95,34 +127,70 @@ export function AuditHistory({ junctionId, version }: { junctionId: string; vers
       </CardHeader>
       <CardContent>
         {error && (
-          <div role="alert" className="mb-2 rounded-lg border border-red-500/40 bg-red-500/10 p-2 text-sm text-red-300">
+          <div role="alert" className="mb-2 rounded-lg border border-stop-500/40 bg-stop-500/10 p-2 text-sm text-stop-300">
             Could not load history — {error}
           </div>
         )}
-        <div className="max-h-[420px] overflow-auto rounded-lg border border-white/10">
-          <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 bg-card font-mono text-muted-foreground">
+        <div className="max-h-[620px] overflow-auto rounded-lg border border-white/10">
+          <table className="w-full min-w-[960px] text-left text-[13px]">
+            <thead className="sticky top-0 z-10 border-b border-white/10 bg-card text-xs tracking-wide text-muted-foreground uppercase">
               <tr>
-                <th className="px-2 py-1.5 font-normal">Time</th>
-                <th className="px-2 py-1.5 font-normal">Event</th>
-                <th className="hidden px-2 py-1.5 font-normal sm:table-cell">Dir</th>
-                <th className="hidden px-2 py-1.5 font-normal sm:table-cell">Mode</th>
-                <th className="px-2 py-1.5 font-normal">Details</th>
+                <th className="px-3 py-2 font-medium">Timestamp</th>
+                <th className="px-3 py-2 font-medium">Event type</th>
+                <th className="px-3 py-2 font-medium">Junction</th>
+                <th className="px-3 py-2 font-medium">Direction</th>
+                <th className="px-3 py-2 font-medium">Vehicle ID</th>
+                <th className="px-3 py-2 font-medium">Mode</th>
+                <th className="px-3 py-2 font-medium">Result</th>
+                <th className="px-3 py-2 font-medium">Details</th>
               </tr>
             </thead>
             <tbody>
-              {items.map((e) => (
-                <tr key={e.id} className="border-t border-white/5 align-top" data-testid="audit-row" data-event-type={e.event_type}>
-                  <td className="px-2 py-1 font-mono whitespace-nowrap text-muted-foreground">{formatTime(e.created_at)}</td>
-                  <td className={cn("px-2 py-1 font-mono whitespace-nowrap", TYPE_STYLE(e.event_type))}>{e.event_type}</td>
-                  <td className="hidden px-2 py-1 font-mono sm:table-cell">{e.direction ?? "—"}</td>
-                  <td className="hidden px-2 py-1 font-mono sm:table-cell">{e.mode}</td>
-                  <td className="px-2 py-1">{e.message}</td>
-                </tr>
-              ))}
+              {items.map((e) => {
+                const result = recordedResult(e);
+                return (
+                  <tr
+                    key={e.id}
+                    className="border-t border-white/5 align-top odd:bg-white/[0.02] hover:bg-white/[0.05]"
+                    data-testid="audit-row"
+                    data-event-type={e.event_type}
+                  >
+                    <td className="px-3 py-1.5 font-mono whitespace-nowrap text-muted-foreground" title={e.created_at}>
+                      {new Date(e.created_at).toLocaleDateString()} {formatTime(e.created_at)}
+                    </td>
+                    <td className="px-3 py-1.5 whitespace-nowrap">
+                      <span className={cn("rounded bg-white/5 px-1.5 py-0.5 font-mono text-xs", TYPE_STYLE(e.event_type))}>
+                        {e.event_type}
+                      </span>
+                    </td>
+                    <td className="px-3 py-1.5 font-mono text-xs whitespace-nowrap">{junctionId}</td>
+                    <td className="px-3 py-1.5 font-mono text-xs">{e.direction ?? "—"}</td>
+                    <td className="px-3 py-1.5 font-mono text-xs whitespace-nowrap">{recordedVehicleId(e) ?? "—"}</td>
+                    <td className="px-3 py-1.5 font-mono text-xs">{e.mode}</td>
+                    <td className="px-3 py-1.5 whitespace-nowrap" data-testid="audit-result">
+                      {result ? (
+                        <span className={cn("rounded px-1.5 py-0.5 font-mono text-xs", RESULT_TONE[result.tone])}>{result.text}</span>
+                      ) : (
+                        <span className="text-muted-foreground" title="No outcome recorded with this event">
+                          —
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-1.5 leading-snug">{e.message}</td>
+                  </tr>
+                );
+              })}
+              {loading && items.length === 0 &&
+                Array.from({ length: 6 }, (_, i) => (
+                  <tr key={`skeleton-${i}`} aria-hidden>
+                    <td colSpan={8} className="px-3 py-1.5">
+                      <div className="h-5 animate-pulse rounded bg-foreground/5" />
+                    </td>
+                  </tr>
+                ))}
               {!loading && items.length === 0 && !error && (
                 <tr>
-                  <td colSpan={5} className="px-2 py-6 text-center text-muted-foreground">
+                  <td colSpan={8} className="px-2 py-8 text-center text-muted-foreground">
                     No entries match these filters.
                   </td>
                 </tr>

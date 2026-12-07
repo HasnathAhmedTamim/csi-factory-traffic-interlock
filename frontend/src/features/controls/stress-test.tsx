@@ -103,7 +103,7 @@ export function StressTest({ junction }: { junction: Junction }) {
                   <span
                     className={cn(
                       "shrink-0 rounded px-1.5",
-                      row.result.ok ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-300",
+                      row.result.ok ? "bg-go-500/15 text-go-300" : "bg-caution-500/15 text-caution-300",
                     )}
                   >
                     {row.result.status || "ERR"} · {Math.round(row.result.ms)} ms

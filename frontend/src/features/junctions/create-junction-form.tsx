@@ -26,7 +26,16 @@ const FIELDS: Field[] = [
 ];
 
 /** Creates a junction (e.g. "junction-b"). Validated here for quick feedback and again by the backend. */
-export function CreateJunctionForm({ onCreated, onCancel }: { onCreated: (id: string) => void; onCancel?: () => void }) {
+export function CreateJunctionForm({
+  onCreated,
+  onCancel,
+  idPrefix = "",
+}: {
+  onCreated: (id: string) => void;
+  onCancel?: () => void;
+  /** Distinguishes input ids when the form appears twice on a page (page form + dialog). */
+  idPrefix?: string;
+}) {
   const [id, setId] = useState("");
   const [name, setName] = useState("");
   const [config, setConfig] = useState<Record<Field["key"], string>>({
@@ -75,9 +84,9 @@ export function CreateJunctionForm({ onCreated, onCancel }: { onCreated: (id: st
     <form onSubmit={submit} className="space-y-3" aria-label="Create junction" noValidate>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="junction-id">Junction id</Label>
+          <Label htmlFor={`${idPrefix}junction-id`}>Junction id</Label>
           <Input
-            id="junction-id"
+            id={`${idPrefix}junction-id`}
             placeholder="junction-b"
             value={id}
             onChange={(e) => setId(e.target.value.toLowerCase())}
@@ -87,18 +96,18 @@ export function CreateJunctionForm({ onCreated, onCancel }: { onCreated: (id: st
           {idError && <p className="text-xs text-destructive">{idError}</p>}
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="junction-name">Name</Label>
-          <Input id="junction-name" placeholder="Junction B" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
+          <Label htmlFor={`${idPrefix}junction-name`}>Name</Label>
+          <Input id={`${idPrefix}junction-name`} placeholder="Junction B" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {FIELDS.map((f) => (
           <div key={f.key} className="space-y-1.5">
-            <Label htmlFor={f.key} className="text-xs">
+            <Label htmlFor={`${idPrefix}${f.key}`} className="text-xs">
               {f.label}
             </Label>
             <Input
-              id={f.key}
+              id={`${idPrefix}${f.key}`}
               type="number"
               inputMode="numeric"
               placeholder={String(f.fallback)}
@@ -111,7 +120,7 @@ export function CreateJunctionForm({ onCreated, onCancel }: { onCreated: (id: st
         ))}
       </div>
       {serverError && (
-        <div role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-2 text-sm text-red-300">
+        <div role="alert" className="rounded-lg border border-stop-500/40 bg-stop-500/10 p-2 text-sm text-stop-300">
           {serverError}
         </div>
       )}

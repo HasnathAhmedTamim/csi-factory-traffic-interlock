@@ -1,6 +1,82 @@
+import type { Page } from "@playwright/test";
 import type { Junction } from "../src/lib/types";
-import { api, createJunction, expect, openJunction, signal, test, uniqueJunctionId, watchConflicts } from "./fixtures";
+import { api, confirm, createJunction, expect, openJunction, signal, test, uniqueJunctionId, watchConflicts } from "./fixtures";
 import { E2E_API_URL } from "./test-env";
+
+const PAGES = [
+  { path: "/", link: "Overview", testIds: ["intersection", "audit-history", "stress-test"] },
+  { path: "/monitor", link: "Junction Monitor", testIds: ["intersection", "controller-status", "vehicle-queues"] },
+  { path: "/vehicles", link: "Vehicle Simulation", testIds: ["vehicle-queues"] },
+  { path: "/controls", link: "Traffic Controls", testIds: ["intersection", "stress-test"] },
+  { path: "/controller", link: "Controller Simulator", testIds: ["controller-status", "controller-pending"] },
+  { path: "/audit", link: "Audit History", testIds: ["audit-history"] },
+  { path: "/junctions", link: "Junction Management", testIds: ["junction-list", "junction-config"] },
+] as const;
+
+// Next.js (Cache Components) keeps previously visited pages mounted but hidden (React <Activity>),
+// so after client-side navigation these tests address only the visible copy.
+const visible = (page: Page, testId: string) => page.getByTestId(testId).filter({ visible: true });
+const visibleSelect = (page: Page, id: string) => page.locator(`#${id}`).filter({ visible: true });
+
+test.describe("navigation", () => {
+  test("every page keeps the selected junction and the one shared live connection", async ({ page, request }) => {
+    const id = uniqueJunctionId();
+    await createJunction(request, id);
+    let streams = 0;
+    page.on("request", (r) => {
+      if (r.url().includes(`/api/junctions/${id}/stream`)) streams++;
+    });
+    await openJunction(page, id);
+
+    for (const { path, link, testIds } of [...PAGES.slice(1), PAGES[0]]) {
+      await page.getByRole("link", { name: link, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`${path === "/" ? "/" : path}\\?j=${id}$`));
+      await expect(page.getByRole("link", { name: link, exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByLabel("Junction", { exact: true })).toHaveValue(id);
+      await expect(page.getByTestId("stream-status")).toHaveAttribute("data-status", "live");
+      for (const testId of testIds) await expect(visible(page, testId)).toBeVisible();
+    }
+    // Client-side navigation never reopened the SSE stream.
+    expect(streams).toBe(1);
+    await page.getByRole("link", { name: "Junction Management", exact: true }).click();
+    await expect(visible(page, "junction-config")).toContainText("Read-only");
+    await expect(visible(page, "junction-config")).toContainText("Minimum green");
+  });
+
+  test("confirmation dialogs: Cancel sends nothing, Confirm sends; audit shows recorded outcomes", async ({ page, request }) => {
+    const id = uniqueJunctionId();
+    await createJunction(request, id);
+    await openJunction(page, id);
+
+    await page.getByRole("button", { name: "Manual GREEN E–W" }).click();
+    await expect(page.getByRole("dialog")).toContainText("Manual GREEN E–W?");
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("radio", { name: /^EAST/ }).click();
+    await page.getByRole("button", { name: /Emergency vehicle arrives EAST/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.waitForTimeout(1_500);
+    const before = await api<{ items: Array<{ event_type: string }> }>(request, `/api/junctions/${id}/history?limit=100`);
+    expect(before.items.map((e) => e.event_type)).not.toContain("OPERATOR_COMMAND_ACCEPTED");
+    expect(before.items.map((e) => e.event_type)).not.toContain("TELEMETRY_APPLIED");
+    await expect(page.getByTestId("mode-badge")).toHaveText("AUTOMATIC");
+
+    await page.getByRole("button", { name: /Emergency vehicle arrives EAST/ }).click();
+    await confirm(page);
+    await expect(page.getByTestId("mode-badge")).toHaveText("EMERGENCY");
+
+    // Result = the outcome recorded with the event; vehicle id = the recorded one; else a neutral dash.
+    await page.getByRole("link", { name: "Audit History", exact: true }).click();
+    await visibleSelect(page, "filter-eventType").selectOption("TELEMETRY_APPLIED");
+    const row = visible(page, "audit-row").first();
+    await expect(row).toHaveAttribute("data-event-type", "TELEMETRY_APPLIED");
+    await expect(row.getByTestId("audit-result")).toHaveText("APPLIED");
+    await expect(row).toContainText(/emergency-[0-9a-f]{8}/);
+    await visibleSelect(page, "filter-eventType").selectOption("MODE_CHANGED");
+    await expect(visible(page, "audit-row").first()).toHaveAttribute("data-event-type", "MODE_CHANGED");
+    await expect(visible(page, "audit-row").first().getByTestId("audit-result")).toHaveText("—");
+  });
+});
 
 test.describe("junction management", () => {
   test("creates a junction through the form; it synchronises with its controller", async ({ page, request, consoleErrors }) => {
@@ -70,6 +146,7 @@ test.describe("traffic", () => {
 
     await page.getByRole("radio", { name: /^EAST/ }).click();
     await page.getByRole("button", { name: /Emergency vehicle arrives EAST/ }).click();
+    await confirm(page);
     const served = (async () => {
       await expect(page.getByTestId("mode-badge")).toHaveText("EMERGENCY");
       // The clearance is visible: N–S desired YELLOW before E–W gets GREEN.
@@ -90,12 +167,16 @@ test.describe("traffic", () => {
     await openJunction(page, id);
 
     await page.getByRole("button", { name: "Manual GREEN E–W" }).click();
+
+    await confirm(page);
     await expect(page.getByText(/Manual GREEN for EAST_WEST until/)).toBeVisible();
     await expect(page.getByTestId("mode-badge")).toHaveText("MANUAL");
     await expect(signal(page, "EAST")).toHaveAttribute("data-actual", "GREEN");
     await expect(page.getByTestId("intersection")).toContainText(/Manual E–W · expires in \d+s/);
 
     await page.getByRole("button", { name: "Return to automatic" }).click();
+
+    await confirm(page);
     await expect(page.getByTestId("mode-badge")).toHaveText("AUTOMATIC");
   });
 });
@@ -111,6 +192,7 @@ test.describe("controller faults (simulated PLC in MANUAL)", () => {
 
     // Delayed ACK: the GREEN command stays unconfirmed until the ACK arrives 3 s later.
     await page.getByRole("button", { name: "Manual GREEN N–S" }).click();
+    await confirm(page);
     await expect(page.getByTestId("controller-pending")).toContainText("Pending");
     await page.getByRole("button", { name: "Delayed ACK 3s" }).click();
     await expect(page.getByText("Delayed ACK (3s)")).toBeVisible();
@@ -120,7 +202,9 @@ test.describe("controller faults (simulated PLC in MANUAL)", () => {
 
     // NACK on the next command: fail-safe.
     await page.getByRole("button", { name: "Return to automatic" }).click();
+    await confirm(page);
     await page.getByRole("button", { name: "Manual GREEN E–W" }).click();
+    await confirm(page);
     await expect(page.getByTestId("controller-pending")).toContainText("Pending");
     await page.getByRole("button", { name: "NACK" }).click();
     await expect(page.getByTestId("mode-badge")).toHaveText("DEGRADED");
@@ -129,6 +213,7 @@ test.describe("controller faults (simulated PLC in MANUAL)", () => {
 
     // Not verified yet: the backend refuses RETURN_TO_AUTOMATIC and the UI shows its error code.
     await page.getByRole("button", { name: "Return to automatic" }).click();
+    await confirm(page);
     await expect(page.getByText(/409 JUNCTION_DEGRADED/)).toBeVisible();
 
     // Answer the fail-safe commands until ALL_RED is confirmed, then RETURN is accepted.
@@ -146,6 +231,7 @@ test.describe("controller faults (simulated PLC in MANUAL)", () => {
       )
       .toBe(true);
     await page.getByRole("button", { name: "Return to automatic" }).click();
+    await confirm(page);
     await expect(page.getByTestId("mode-badge")).toHaveText("AUTOMATIC");
     await expect(page.getByRole("alert").filter({ hasText: "Fail-safe" })).toHaveCount(0);
   });
@@ -160,6 +246,8 @@ test.describe("controller faults (simulated PLC in MANUAL)", () => {
     await expect(page.getByText("Simulated PLC: MANUAL")).toBeVisible();
 
     await page.getByRole("button", { name: "Manual GREEN N–S" }).click();
+
+    await confirm(page);
     await expect(page.getByTestId("controller-pending")).toContainText("Pending");
     await page.getByRole("button", { name: "OFFLINE" }).click();
     await expect(page.getByTestId("controller-badge")).toHaveText(/OFFLINE/);
@@ -260,8 +348,12 @@ test.describe("error handling and layout", () => {
     await createJunction(request, id);
     await page.setViewportSize({ width: 390, height: 844 });
     await openJunction(page, id);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(overflow).toBe(0);
     await expect(page.getByTestId("stress-test")).toBeVisible();
+    for (const path of PAGES.map((p) => p.path)) {
+      await page.goto(`${path}?j=${id}`);
+      await expect(page.getByTestId("stream-status")).toHaveAttribute("data-status", "live");
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `horizontal overflow on ${path}`).toBe(0);
+    }
   });
 });

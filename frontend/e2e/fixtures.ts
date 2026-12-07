@@ -40,7 +40,7 @@ export async function api<T>(request: APIRequestContext, path: string): Promise<
 /** Opens the console on a junction and waits until it is live and its controller has confirmed ALL_RED. */
 export async function openJunction(page: Page, id: string) {
   await page.addInitScript((junctionId) => localStorage.setItem("csi.selectedJunction", junctionId), id);
-  await page.goto("/");
+  await page.goto(`/?j=${encodeURIComponent(id)}`);
   await expect(page.getByLabel("Junction", { exact: true })).toHaveValue(id);
   await expect(page.getByTestId("stream-status")).toHaveAttribute("data-status", "live");
   await expect(page.getByTestId("intersection")).toContainText(id);
@@ -48,6 +48,13 @@ export async function openJunction(page: Page, id: string) {
   for (const d of ["NORTH", "SOUTH", "EAST", "WEST"]) {
     await expect(page.getByTestId(`signal-${d}`)).toHaveAttribute("data-actual", "RED");
   }
+}
+
+/** Presses Confirm in the open confirmation dialog (sensitive actions need a deliberate second click). */
+export async function confirm(page: Page) {
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Confirm" }).click();
+  await expect(dialog).toHaveCount(0);
 }
 
 export const signal = (page: Page, direction: string) => page.getByTestId(`signal-${direction}`);

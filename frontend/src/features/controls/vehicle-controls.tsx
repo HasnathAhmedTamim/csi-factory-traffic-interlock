@@ -3,11 +3,11 @@
 import { Siren, Truck, LogOut } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { api } from "@/lib/api";
 import { DIRECTIONS, VEHICLE_TYPES, type Direction, type Junction, type VehicleType } from "@/lib/types";
-import { cn } from "@/lib/utils";
 import type { useAction } from "./use-action";
 
 const newId = () => crypto.randomUUID().slice(0, 8);
@@ -104,11 +104,16 @@ export function VehicleControls({ junction, action }: { junction: Junction; acti
           <LogOut /> Clear oldest
         </Button>
       </div>
-      <Button
-        variant="destructive"
-        className={cn("w-full")}
-        disabled={action.isPending("emergency")}
-        onClick={() =>
+      <ConfirmAction
+        tone="danger"
+        title={`Emergency vehicle arriving ${direction}?`}
+        description="This sends a real EMERGENCY arrival. The junction pre-empts through YELLOW → ALL RED → GREEN for this approach, and operator commands are locked until the vehicle clears."
+        details={
+          <span className="font-mono">
+            VEHICLE_ARRIVED · EMERGENCY · {direction} · junction {junction.id}
+          </span>
+        }
+        onConfirm={() =>
           action.run(
             "emergency",
             `Emergency vehicle arrived ${direction}`,
@@ -116,9 +121,12 @@ export function VehicleControls({ junction, action }: { junction: Junction; acti
             (d) => `${d.outcome}: ${d.note ?? ""}`,
           )
         }
-      >
-        <Siren /> Emergency vehicle arrives {direction}
-      </Button>
+        trigger={(open) => (
+          <Button variant="destructive" className="h-10 w-full text-sm font-semibold ring-1 ring-stop-500/50" disabled={action.isPending("emergency")} onClick={open}>
+            <Siren /> Emergency vehicle arrives {direction}
+          </Button>
+        )}
+      />
       <p className="text-xs text-muted-foreground">
         {oldest
           ? `Clear oldest removes ${oldest.vehicle_id} (${oldest.vehicle_type}) with sequence_no ${oldest.last_sequence_no + 1}.`

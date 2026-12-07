@@ -68,22 +68,46 @@ export function ControllerControls({ junction, action }: { junction: Junction; a
         </div>
       </div>
 
-      <div className="rounded-lg border border-white/10 p-2 font-mono text-xs" data-testid="controller-pending">
-        {pending ? (
-          <>
-            <div>
-              Pending <span className="text-foreground">{pending.id.slice(0, 8)}</span> → {target}
-            </div>
-            <div className="text-muted-foreground">
-              {pending.response_received_at
-                ? "response received, processing…"
-                : `times out in ${secondsUntil(pending.timeout_at, now)}s`}
-            </div>
-          </>
-        ) : (
-          <span className="text-muted-foreground">No command pending</span>
-        )}
-      </div>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-lg border border-white/10 p-2.5 text-xs">
+        <dt className="text-muted-foreground">PLC link</dt>
+        <dd className="font-mono">
+          <span
+            className={
+              junction.controller.status === "ONLINE"
+                ? "text-go-300"
+                : junction.controller.status === "OFFLINE"
+                  ? "text-stop-300"
+                  : "text-caution-300"
+            }
+          >
+            {junction.controller.status}
+          </span>
+          <span className="ml-2 font-sans text-muted-foreground">
+            {junction.controller.status === "UNKNOWN"
+              ? "no answer since startup or a timeout"
+              : junction.controller.status === "OFFLINE"
+                ? "the PLC reported itself offline"
+                : "answered its last command"}
+          </span>
+        </dd>
+        <dt className="text-muted-foreground">Command</dt>
+        <dd className="font-mono" data-testid="controller-pending">
+          {pending ? (
+            <>
+              <div>
+                Pending <span className="text-foreground">{pending.id.slice(0, 8)}</span> → {target}
+              </div>
+              <div className="text-muted-foreground">
+                {pending.response_received_at
+                  ? "response received, processing…"
+                  : `command timeout in ${secondsUntil(pending.timeout_at, now)}s`}
+              </div>
+            </>
+          ) : (
+            <span className="text-muted-foreground">No command pending</span>
+          )}
+        </dd>
+      </dl>
 
       <div className="grid grid-cols-2 gap-2">
         <Button size="sm" disabled={!pending || action.isPending("plc-ACK-0")} onClick={() => respond("ACK")}>

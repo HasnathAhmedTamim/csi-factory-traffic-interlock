@@ -4,15 +4,21 @@ import type { Direction, SignalColor } from "@/lib/types";
 const LAMPS: SignalColor[] = ["RED", "YELLOW", "GREEN"];
 
 const LIT: Record<SignalColor, string> = {
-  RED: "bg-red-500 shadow-[0_0_12px_2px] shadow-red-500/60",
-  YELLOW: "bg-amber-400 shadow-[0_0_12px_2px] shadow-amber-400/60",
-  GREEN: "bg-emerald-400 shadow-[0_0_12px_2px] shadow-emerald-400/60",
+  RED: "bg-stop-500 shadow-[0_0_12px_2px] shadow-stop-500/60",
+  YELLOW: "bg-caution-400 shadow-[0_0_12px_2px] shadow-caution-400/60",
+  GREEN: "bg-go-400 shadow-[0_0_12px_2px] shadow-go-400/60",
 };
 
 const RING: Record<SignalColor, string> = {
-  RED: "ring-red-400",
-  YELLOW: "ring-amber-300",
-  GREEN: "ring-emerald-300",
+  RED: "ring-stop-400",
+  YELLOW: "ring-caution-300",
+  GREEN: "ring-go-300",
+};
+
+const TEXT: Record<SignalColor, string> = {
+  RED: "text-stop-300",
+  YELLOW: "text-caution-300",
+  GREEN: "text-go-300",
 };
 
 /**
@@ -32,7 +38,7 @@ export function SignalHead({
   const pending = !unverified && actual !== desired;
   return (
     <div
-      className="flex flex-col items-center gap-1.5"
+      className="flex items-center gap-3"
       data-testid={`signal-${direction}`}
       data-desired={desired}
       data-actual={actual ?? "UNVERIFIED"}
@@ -50,19 +56,22 @@ export function SignalHead({
           />
         ))}
         {unverified && (
-          <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/60 font-mono text-sm font-bold text-amber-300">
+          <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/60 font-mono text-sm font-bold text-caution-300">
             ?
           </span>
         )}
       </div>
-      <div className="text-center font-mono text-[10px] leading-tight">
-        <div className="text-muted-foreground">
-          D <span className="text-foreground">{desired}</span>
-        </div>
-        <div className={cn(unverified || pending ? "text-amber-300" : "text-muted-foreground")}>
-          A <span className={cn(!unverified && !pending && "text-foreground")}>{actual ?? "UNVERIFIED"}</span>
-        </div>
-      </div>
+      <dl className="grid grid-cols-[auto_auto] items-baseline gap-x-2 gap-y-0.5 text-xs leading-tight">
+        <dt className="text-muted-foreground">Desired</dt>
+        <dd className={cn("font-mono font-semibold", TEXT[desired])}>{desired}</dd>
+        <dt className="text-muted-foreground">Actual</dt>
+        <dd className={cn("font-mono font-semibold", unverified ? "text-caution-300" : TEXT[actual])}>
+          {actual ?? "not verified"}
+        </dd>
+        {(pending || unverified) && (
+          <dd className="col-span-2 font-mono text-[11px] text-caution-300/90">{unverified ? "awaiting PLC confirmation" : "awaiting PLC"}</dd>
+        )}
+      </dl>
     </div>
   );
 }
