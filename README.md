@@ -60,18 +60,41 @@ npm run dev:frontend                            # Console  → http://localhost:
 
 ### Using the console
 
-1. Pick a junction (or **New junction** to create e.g. `junction-b`). A new junction starts at
-   fail-safe ALL_RED and serves traffic once its (simulated) controller has confirmed ALL_RED.
-2. **Vehicles:** choose a direction and type, **Arrive** / **Clear oldest**, or
+The console is an operator view of the selected junction. Every value comes from the API and the
+live SSE stream; nothing is simulated in the browser.
+
+| Page | Purpose |
+|---|---|
+| **Overview** (`/`) | Everything on one screen: status cards, live intersection, all controls, vehicle queues, audit history |
+| **Junction Monitor** | Intersection, transition and safety status, queues, controller state |
+| **Vehicle Simulation** | Send arrivals, clearances and emergency vehicles; waiting vehicles with type priority and waiting time |
+| **Traffic Controls** | Manual GREEN, return to automatic and the concurrent stress test, next to the live intersection |
+| **Controller Simulator** | Answer PLC commands (ACK, delayed ACK, NACK, OFFLINE); PLC link and command status shown separately |
+| **Audit History** | Immutable history, filtered by event type, direction and mode |
+| **Junction Management** | All junctions, read-only configuration of the selected one, and the create form |
+
+1. Pick a junction in the top bar, or create one with **New junction** (e.g. `junction-b`). A new
+   junction starts at fail-safe ALL_RED and serves traffic once its (simulated) controller has
+   confirmed ALL_RED. The selection is kept in the URL (`?j=`) and across pages; all pages share one
+   live connection.
+2. **Vehicles:** choose a direction and type, then **Arrive** / **Clear oldest**, or
    **Emergency vehicle arrives**.
-3. **Operator commands:** **Manual GREEN N–S / E–W**, **Return to automatic**.
+3. **Operator commands:** **Manual GREEN N–S / E–W** and **Return to automatic**. These and the
+   emergency button ask for confirmation before anything is sent; the backend still validates every
+   request and the console shows its error code when it rejects one (e.g. `409 JUNCTION_DEGRADED`).
 4. **Controller:** the simulated PLC acknowledges automatically (`AUTO_ACK`). Switch it to `MANUAL`
    to answer each command yourself with **ACK**, **Delayed ACK 3s**, **NACK** or **OFFLINE**, or
    leave it unanswered to see a timeout.
 5. **Run stress test** fires 5 requests at the same instant (truck, emergency, manual override, a
    duplicate event, forklift) and shows each outcome.
-6. In each signal head the **ringed** lamp is the *desired* color, the **lit** lamp the *actual*
-   (controller-confirmed) color, and `?` means not verified.
+6. **Reading the signals:** in each signal head the **ringed** lamp is the *desired* color
+   (commanded by the backend) and the **lit** lamp the *actual* color (confirmed by the
+   controller), both also written out as text; `?` means not verified. The safety indicator
+   reads SAFE only when every actual signal is confirmed, no command is awaiting acknowledgement,
+   no conflict is detected and the junction is not in fail-safe.
+7. **Audit results** show only the outcome recorded with an event (telemetry outcome, rejection
+   code, or the signals a controller reported); events without a recorded outcome show "—".
+   Junction settings are read-only because the API has no update endpoint.
 
 ---
 
@@ -113,9 +136,11 @@ backend/src/
   side. Separate module-owned writes would need a shared transaction or an outbox with eventual
   consistency; atomicity was preferred.
 
-The frontend mirrors the brief's four console sections: `frontend/src/features/` →
-`intersection/`, `controls/`, `history/`, `junctions/`, with `lib/` for the typed API client and the
-SSE hook.
+The frontend groups code by feature: `frontend/src/features/` → `intersection/`, `controls/`,
+`vehicles/`, `controller/`, `history/`, `junctions/`, `overview/`, with `lib/` for the typed API client
+and the SSE hook. Pages under `src/app/` only compose these features. `ConsoleProvider`
+(`features/console-context.tsx`) lives in the root layout and owns the junction list, the single SSE
+connection and the health check, so navigating between pages never reconnects.
 
 ### Race-condition prevention (two layers)
 
@@ -238,6 +263,15 @@ time), phase transitions and the append-only audit log.
    (audit `RECOVERY`); a junction that was in a fault still needs the operator's confirmation.
 6. Normal scheduling then resumes from persisted queues and timers.
 
+**Database errors during recovery.** Each junction is recovered independently, and a failed step is
+retried with backoff (0.5 s, 2 s, 5 s), so a transient connection drop neither stops the process nor
+skips the remaining junctions. A junction that still cannot be recovered stays marked as
+unrecovered: the server starts and serves the other junctions, the timer loop keeps retrying it, and
+any work for it (telemetry, an operator command, a controller response or a timer evaluation)
+runs its recovery first, so stale state is never acted on. The startup log reports
+`Recovery pending for …` in that case. Only a failure to list the junctions, before any junction
+has been touched, still stops the process after the retries.
+
 Killed mid-transition (e.g. during YELLOW), the junction therefore comes back fail-safe and serves
 traffic again only after the controller has confirmed ALL_RED. This was verified live (restart
 during a manual GREEN: DEGRADED/RECOVERY → YELLOW → ALL_RED confirmed → AUTOMATIC) and in the tests.
@@ -297,9 +331,10 @@ manual phase after an emergency? What are realistic controller response times (t
 - Emergency pre-emption, manual override with expiry, command arbitration and idempotency.
 - Per-junction actor + PostgreSQL row locking, tested across two instances.
 - Simulated PLC with ACK / NACK / OFFLINE / delayed ACK / timeout, desired vs actual, DEGRADED.
-- Crash recovery that never resumes a GREEN.
+- Crash recovery that never resumes a GREEN, with per-junction retries on database errors.
 - REST API, filterable paginated audit history, SSE live updates, OpenAPI 3.1 and a Postman collection.
-- Operator console covering all four sections of the brief, including the concurrent stress test.
+- Operator console covering all four sections of the brief across seven pages, including the
+  concurrent stress test and confirmation of sensitive operator actions.
 
 **Partially implemented**
 
@@ -330,7 +365,8 @@ manual phase after an emergency? What are realistic controller response times (t
 - **How AI output was checked:** behaviour is covered by unit, integration and browser tests; safety
   tests were checked by deliberately breaking the rules they protect; every milestone was exercised
   live against the real database. Several defects were found and fixed this way (timeouts measured
-  before dispatch, a controller re-verification deadlock, in-time responses lost in the queue).
+  before dispatch, a controller re-verification deadlock, in-time responses lost in the queue, and
+  a startup recovery that exited on a transient database error).
 - No AI functionality is part of the application itself.
 
 ---
@@ -371,7 +407,7 @@ npm run build          # production builds
 |---|---|
 | Backend unit (Vitest) | Safety rules, state machine, scheduler, arbitration, controller rules, recovery, telemetry rules, routes; includes seeded randomized simulations (thousands of steps, with faulty controllers) |
 | Backend integration (Vitest + PostgreSQL) | Persistence and database guards, idempotency, ordering, concurrency across two instances, exact clearance timing with an injected clock, controller faults, recovery, API and SSE |
-| Browser (Playwright) | Every console control against the real stack: junction creation, traffic, emergency (conflict check sampled throughout), manual override, delayed ACK / NACK / OFFLINE / timeout, stress test, history filters and paging, backend outage and recovery, phone width |
+| Browser (Playwright) | Every console control against the real stack: junction creation, traffic, emergency (conflict check sampled throughout), manual override, delayed ACK / NACK / OFFLINE / timeout, stress test, history filters and paging, backend outage and recovery; navigation across all pages on one live connection; confirmation dialogs (Cancel sends nothing); recorded audit outcomes; every page at phone width |
 
 - Integration and browser tests use an isolated `test` schema on `DIRECT_URL` and never touch the
   `public` schema. Integration tests empty that schema between tests; run the two suites one after
@@ -412,5 +448,8 @@ the console). The host must not buffer responses on `/api/junctions/:id/stream` 
 | Build / start | `npm run build` / `npm run start` (or the platform's Next.js defaults) |
 | Environment | `NEXT_PUBLIC_API_URL=https://<backend-domain>` (read at **build** time) |
 
-**After deploying:** open the console, check the header shows "Backend online · DB up", confirm that
-Junction A's controller badge turns ONLINE after startup recovery, and run the stress test once.
+**After deploying:** open the console, check the top bar shows "Backend online · DB up" and
+"Live updates: connected", confirm that Junction A's PLC link turns ONLINE after startup recovery,
+and run the stress test once. The backend log should read `Recovery started for N junction(s)`; a
+`Recovery pending for …` line means the database was unreliable at startup and recovery is being
+retried.
