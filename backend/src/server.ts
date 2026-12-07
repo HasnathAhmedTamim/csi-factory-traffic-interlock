@@ -8,9 +8,12 @@ async function main(): Promise<void> {
   const { app, control } = createSystem({ prisma, corsOrigins: env.CORS_ORIGIN });
 
   // Crash recovery: never resume a GREEN blindly. Every junction fails safe until the controller
-  // confirms ALL_RED (see junction-control.ts, startRecovery).
-  const recovered = await control.recoverAll();
+  // confirms ALL_RED (see junction-control.ts, startRecovery). Transient database errors are
+  // retried; a junction that still fails stays unrecovered, is retried by the poller, and any work
+  // for it runs its recovery first, so the server keeps serving the other junctions.
+  const { recovered, pending } = await control.recoverAll();
   console.log(`Recovery started for ${recovered.length} junction(s)`);
+  if (pending.length > 0) console.error(`Recovery pending for ${pending.length} junction(s), retrying: ${pending.join(", ")}`);
 
   const server = app.listen(env.PORT, () => {
     console.log(`API server listening on http://localhost:${env.PORT}`);

@@ -439,3 +439,93 @@ describe("POST /api/controller/ack and the simulated PLC", () => {
     SLOW,
   );
 });
+
+describe("startup recovery under database errors", () => {
+  // Fails `apply` for junction-a while `failures` > 0, like a dropped database connection.
+  class FlakyRepository extends PrismaJunctionControlRepository {
+    failures = 0;
+    override async apply(...args: Parameters<PrismaJunctionControlRepository["apply"]>) {
+      if (args[0] === J && this.failures > 0) {
+        this.failures--;
+        throw new Error("Server has closed the connection.");
+      }
+      return super.apply(...args);
+    }
+  }
+  const J2 = "junction-b";
+  const restartWith = (repo: FlakyRepository) =>
+    new JunctionControlService(repo, new KeyedSerialQueue(), clock, () => {}, [0, 0, 0]);
+
+  async function crashMidCommand() {
+    await createJunction(prisma, { id: J2, name: "Junction B" });
+    await greenNorthSouth();
+    await control.submitCommand(J, { type: "MANUAL_GREEN_REQUEST", phase: "EAST_WEST" }); // YELLOW pending
+    return (await pending())!;
+  }
+
+  it(
+    "retries a transient error and recovers every junction",
+    async () => {
+      const stale = await crashMidCommand();
+      const repo = new FlakyRepository(prisma);
+      repo.failures = 2;
+      const restarted = restartWith(repo);
+
+      const result = await restarted.recoverAll();
+      expect(result.recovered.sort()).toEqual([J, J2]);
+      expect(result.pending).toEqual([]);
+      expect(restarted.pendingRecovery()).toEqual([]);
+      expect(await junction()).toMatchObject({ mode: "DEGRADED", degradedReason: RECOVERY_REASON });
+      expect((await prisma.controllerCommand.findUniqueOrThrow({ where: { id: stale.id } })).status).toBe("SUPERSEDED");
+    },
+    SLOW,
+  );
+
+  it(
+    "does not stop: a junction that keeps failing stays unrecovered, the others recover, and it recovers before any other work",
+    async () => {
+      const stale = await crashMidCommand();
+      const repo = new FlakyRepository(prisma);
+      repo.failures = 100;
+      const restarted = restartWith(repo);
+
+      const result = await restarted.recoverAll(); // does not throw
+      expect(result).toEqual({ recovered: [J2], pending: [J] });
+      expect((await prisma.junction.findUniqueOrThrow({ where: { id: J2 } })).degradedReason).toBe(RECOVERY_REASON);
+      // junction-a was not touched: no command was sent from its stale state.
+      expect((await prisma.controllerCommand.findUniqueOrThrow({ where: { id: stale.id } })).status).toBe("PENDING");
+      const commandsBefore = await prisma.controllerCommand.count({ where: { junctionId: J } });
+
+      // The database comes back; the next piece of work for junction-a (here a controller response
+      // for its stale command) runs recovery first, so the stale command is superseded, not applied.
+      repo.failures = 0;
+      const response = await restarted.handleControllerResponse({ commandId: stale.id, status: "ACK" });
+      expect(response.kind).not.toBe("APPLIED");
+      expect(restarted.pendingRecovery()).toEqual([]);
+      expect(await junction()).toMatchObject({ mode: "DEGRADED", degradedReason: RECOVERY_REASON });
+      expect((await prisma.controllerCommand.findUniqueOrThrow({ where: { id: stale.id } })).status).toBe("SUPERSEDED");
+      expect((await signals()).actual).toEqual(UNVERIFIED);
+      const sentAfter = await prisma.controllerCommand.findMany({ where: { junctionId: J }, orderBy: { sentAt: "asc" }, skip: commandsBefore });
+      for (const c of sentAfter) expect(Object.values(c.targetSignals as Record<string, string>)).not.toContain("GREEN");
+    },
+    SLOW,
+  );
+
+  it(
+    "the poller retries a pending recovery",
+    async () => {
+      await crashMidCommand();
+      const repo = new FlakyRepository(prisma);
+      repo.failures = 100;
+      const restarted = restartWith(repo);
+      expect((await restarted.recoverAll()).pending).toEqual([J]);
+
+      repo.failures = 0;
+      await restarted.pollOnce();
+      await restarted.drain();
+      expect(restarted.pendingRecovery()).toEqual([]);
+      expect(await junction()).toMatchObject({ mode: "DEGRADED", degradedReason: RECOVERY_REASON });
+    },
+    SLOW,
+  );
+});

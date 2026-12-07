@@ -140,6 +140,8 @@ export class JunctionControlService {
   private readonly queuedPokes = new Set<string>();
   private pollTimer: NodeJS.Timeout | null = null;
   private polling = false;
+  /** Junctions whose startup recovery has not yet succeeded; nothing else may run for them first. */
+  private readonly unrecovered = new Set<string>();
   private commandListener: (command: IssuedCommand) => void = () => {};
   private changeListener: (junctionId: string) => void = () => {};
 
@@ -148,7 +150,42 @@ export class JunctionControlService {
     private readonly junctionQueue = new KeyedSerialQueue(),
     private readonly clock: () => Date = () => new Date(),
     private readonly logError: (message: string, error: unknown) => void = (m, e) => console.error(m, e),
+    /** Waits between startup-recovery attempts (a transient database error must not stop the process). */
+    private readonly retryDelaysMs: readonly number[] = [500, 2_000, 5_000],
   ) {}
+
+  /**
+   * Runs work for a junction in its queue. If the junction's startup recovery has not succeeded
+   * yet, recovery runs first (in the same queue slot), so no stale state is ever acted on.
+   */
+  private runForJunction<T>(junctionId: string, work: () => Promise<T>): Promise<T> {
+    return this.junctionQueue.run(junctionId, async () => {
+      if (this.unrecovered.has(junctionId)) await this.recoverOne(junctionId);
+      return work();
+    });
+  }
+
+  /** Fail-safe recovery of one junction; throws on failure and the junction stays unrecovered. */
+  private async recoverOne(junctionId: string): Promise<void> {
+    const now = this.clock();
+    await this.applyAndDispatch(junctionId, (fresh) => {
+      const r = startRecovery(fresh.state, fresh.demand, now, fresh.config);
+      return { now, state: r.state, events: r.events, nextEvaluationAt: nextEvaluationAt(r.state, fresh.demand, now, fresh.config) };
+    });
+    this.unrecovered.delete(junctionId);
+  }
+
+  private async withRetries<T>(label: string, attempt: () => Promise<T>): Promise<T> {
+    for (let i = 0; ; i++) {
+      try {
+        return await attempt();
+      } catch (error) {
+        if (i >= this.retryDelaysMs.length) throw error;
+        this.logError(`${label} failed (attempt ${i + 1}); retrying in ${this.retryDelaysMs[i]} ms`, error);
+        await new Promise((resolve) => setTimeout(resolve, this.retryDelaysMs[i]));
+      }
+    }
+  }
 
   /** Receives every controller command after it has been committed (the controller link). */
   onCommandIssued(listener: (command: IssuedCommand) => void): void {
@@ -194,7 +231,7 @@ export class JunctionControlService {
   }
 
   evaluate(junctionId: string): Promise<EvaluationResult> {
-    return this.junctionQueue.run(junctionId, async () => {
+    return this.runForJunction(junctionId, async () => {
       this.queuedPokes.delete(junctionId);
       const now = this.clock();
 
@@ -237,7 +274,7 @@ export class JunctionControlService {
     }
 
     try {
-      return await this.junctionQueue.run(junctionId, async () => {
+      return await this.runForJunction(junctionId, async () => {
         const now = this.clock();
         // Filled in by the decide callback (which runs inside the locked transaction).
         const outcome: {
@@ -321,7 +358,7 @@ export class JunctionControlService {
     // Recorded before queueing, so a timeout evaluation that runs first knows the controller answered.
     if (stored.status === "PENDING") await this.repository.recordResponseReceipt(input.commandId, receivedAt);
 
-    return this.junctionQueue.run(junctionId, async () => {
+    return this.runForJunction(junctionId, async () => {
       const now = this.clock();
       const ignored: { value: { reason: "DUPLICATE" | "LATE"; message: string } | null } = { value: null };
 
@@ -369,18 +406,28 @@ export class JunctionControlService {
    * Restart recovery for every junction: drop pending commands, mark actual signals unverified and
    * fail safe until the controller confirms ALL_RED. Never resumes a GREEN blindly.
    */
-  async recoverAll(): Promise<string[]> {
-    const ids = await this.repository.listJunctionIds();
+  async recoverAll(): Promise<{ recovered: string[]; pending: string[] }> {
+    // Listing fails before any junction is touched, so giving up here (after retries) is safe.
+    const ids = await this.withRetries("Listing junctions for recovery", () => this.repository.listJunctionIds());
+    for (const id of ids) this.unrecovered.add(id);
+    const recovered: string[] = [];
+    const pending: string[] = [];
     for (const junctionId of ids) {
-      await this.junctionQueue.run(junctionId, async () => {
-        const now = this.clock();
-        await this.applyAndDispatch(junctionId, (fresh) => {
-          const r = startRecovery(fresh.state, fresh.demand, now, fresh.config);
-          return { now, state: r.state, events: r.events, nextEvaluationAt: nextEvaluationAt(r.state, fresh.demand, now, fresh.config) };
-        });
-      });
+      try {
+        await this.withRetries(`Recovery of junction ${junctionId}`, () => this.runForJunction(junctionId, async () => {}));
+        recovered.push(junctionId);
+      } catch (error) {
+        // Stays unrecovered: the poller retries it, and any work for it recovers it first.
+        pending.push(junctionId);
+        this.logError(`Recovery of junction ${junctionId} failed; it stays fail-safe and is retried`, error);
+      }
     }
-    return ids;
+    return { recovered, pending };
+  }
+
+  /** Junctions still waiting for startup recovery (normally empty). */
+  pendingRecovery(): string[] {
+    return [...this.unrecovered];
   }
 
   /** Starts the timer loop: every interval, evaluates junctions whose next evaluation is due. */
@@ -403,6 +450,8 @@ export class JunctionControlService {
     if (this.polling) return;
     this.polling = true;
     try {
+      // Retry any recovery that failed at startup, then evaluate junctions that are due.
+      for (const id of this.unrecovered) this.poke(id);
       for (const id of await this.repository.findDueJunctionIds(this.clock())) this.poke(id);
     } catch (error) {
       this.logError("Polling for due junctions failed", error);
