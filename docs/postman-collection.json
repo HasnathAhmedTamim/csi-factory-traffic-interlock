@@ -1,0 +1,2666 @@
+{
+  "item": [
+    {
+      "name": "Health",
+      "description": "Liveness of the API and its database",
+      "item": [
+        {
+          "id": "9bd7533b-25b0-4f7d-99b4-81759262d845",
+          "name": "API and database health",
+          "request": {
+            "name": "API and database health",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "health"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "body": {},
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "abefc6cb-0780-4f9a-a586-c439fa1d89ed",
+              "name": "API and database reachable",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "health"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "b43a1a6d-6190-42c5-923a-e4ce94cf0894",
+              "name": "Database unreachable",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "health"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Junctions",
+      "description": "Create, list and inspect junctions",
+      "item": [
+        {
+          "id": "8362756f-cb62-457c-88db-db83fab8a032",
+          "name": "Create a junction",
+          "request": {
+            "name": "Create a junction",
+            "description": {
+              "content": "Creates a junction with four RED approaches and unverified actual signals. The backend\nimmediately synchronises it with its controller (an ALL_RED command); it serves traffic only\nafter the controller has confirmed ALL_RED.\n",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "api",
+                "junctions"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"junction-b\",\n  \"name\": \"Junction B\",\n  \"min_green_seconds\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "f6ba4105-160b-4e9f-bcf7-f225de39d005",
+              "name": "Created",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "junctions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"id\": \"v6n8sct-2tkobrm\",\n  \"name\": \"<string>\",\n  \"min_green_seconds\": 10,\n  \"starvation_threshold_seconds\": 60,\n  \"manual_override_seconds\": 120,\n  \"command_timeout_seconds\": 5\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "disabled": false,
+                  "description": {
+                    "content": "",
+                    "type": "text/plain"
+                  },
+                  "key": "Location",
+                  "value": "<string>"
+                }
+              ],
+              "body": "{\n  \"id\": \"<string>\",\n  \"name\": \"<string>\",\n  \"mode\": \"MANUAL\",\n  \"controller_status\": \"OFFLINE\",\n  \"aspect\": {\n    \"stage\": \"ALL_RED\",\n    \"phase\": \"EAST_WEST\",\n    \"since\": \"<dateTime>\"\n  },\n  \"waiting_vehicles\": \"<integer>\",\n  \"version\": \"<integer>\",\n  \"created_at\": \"<dateTime>\",\n  \"config\": {\n    \"min_green_seconds\": \"<integer>\",\n    \"starvation_threshold_seconds\": \"<integer>\",\n    \"manual_override_seconds\": \"<integer>\",\n    \"command_timeout_seconds\": \"<integer>\",\n    \"yellow_seconds\": \"<integer>\",\n    \"all_red_seconds\": \"<integer>\"\n  },\n  \"target_phase\": \"NORTH_SOUTH\",\n  \"next_evaluation_at\": \"<string,null-date-time>\",\n  \"signals\": {\n    \"key_0\": {\n      \"desired\": \"YELLOW\",\n      \"actual\": \"RED\",\n      \"actual_confirmed_at\": \"<string,null-date-time>\"\n    }\n  },\n  \"queues\": {\n    \"key_0\": {\n      \"total\": \"<integer>\",\n      \"by_type\": {\n        \"key_0\": \"<integer>\",\n        \"key_1\": \"<integer>\"\n      },\n      \"oldest_arrived_at\": \"<string,null-date-time>\"\n    }\n  },\n  \"controller\": {\n    \"status\": \"ONLINE\",\n    \"pending_command\": \"<null>\"\n  },\n  \"degraded_reason\": \"<string,null>\",\n  \"waiting\": [\n    {\n      \"vehicle_id\": \"<string>\",\n      \"vehicle_type\": \"EMPLOYEE_VEHICLE\",\n      \"direction\": \"EAST\",\n      \"arrived_at\": \"<dateTime>\",\n      \"last_sequence_no\": \"<integer>\"\n    },\n    {\n      \"vehicle_id\": \"<string>\",\n      \"vehicle_type\": \"EMPLOYEE_VEHICLE\",\n      \"direction\": \"EAST\",\n      \"arrived_at\": \"<dateTime>\",\n      \"last_sequence_no\": \"<integer>\"\n    }\n  ],\n  \"manual\": \"<null>\",\n  \"updated_at\": \"<dateTime>\"\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "87ddaad5-5f71-417f-9e8b-ebbba4df2920",
+              "name": "Malformed JSON or invalid fields",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "junctions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"id\": \"v6n8sct-2tkobrm\",\n  \"name\": \"<string>\",\n  \"min_green_seconds\": 10,\n  \"starvation_threshold_seconds\": 60,\n  \"manual_override_seconds\": 120,\n  \"command_timeout_seconds\": 5\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"<string>\",\n    \"message\": \"<string>\",\n    \"details\": \"\"\n  }\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "70c48341-4663-401c-93ac-0bfda39fb841",
+              "name": "Id already in use",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "junctions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"id\": \"v6n8sct-2tkobrm\",\n  \"name\": \"<string>\",\n  \"min_green_seconds\": 10,\n  \"starvation_threshold_seconds\": 60,\n  \"manual_override_seconds\": 120,\n  \"command_timeout_seconds\": 5\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "1bb9315a-1cec-42f2-a63a-2f32d914d420",
+          "name": "List junctions",
+          "request": {
+            "name": "List junctions",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "junctions"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "body": {},
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "b0fdc55a-561b-45ea-aa2d-57a4b4aa992c",
+              "name": "All junctions, oldest first",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "junctions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"<string>\",\n      \"name\": \"<string>\",\n      \"mode\": \"AUTOMATIC\",\n      \"controller_status\": \"ONLINE\",\n      \"aspect\": {\n        \"stage\": \"YELLOW\",\n        \"phase\": \"EAST_WEST\"\n      },\n      \"waiting_vehicles\": \"<integer>\",\n      \"version\": \"<integer>\",\n      \"created_at\": \"<dateTime>\"\n    },\n    {\n      \"id\": \"<string>\",\n      \"name\": \"<string>\",\n      \"mode\": \"AUTOMATIC\",\n      \"controller_status\": \"UNKNOWN\",\n      \"aspect\": {\n        \"stage\": \"GREEN\",\n        \"phase\": \"NORTH_SOUTH\"\n      },\n      \"waiting_vehicles\": \"<integer>\",\n      \"version\": \"<integer>\",\n      \"created_at\": \"<dateTime>\"\n    }\n  ]\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "200e6d61-2da4-4a29-9c32-ea9dd5156db3",
+          "name": "Current junction state",
+          "request": {
+            "name": "Current junction state",
+            "description": {
+              "content": "Signals (desired vs actual), queues, mode, controller status and pending command.",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "api",
+                "junctions",
+                ":id"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "type": "any",
+                  "value": "{{junctionId}}",
+                  "key": "id",
+                  "disabled": false,
+                  "description": {
+                    "content": "(Required) ",
+                    "type": "text/plain"
+                  }
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "body": {},
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "d95e1b1c-2f05-4305-aa22-096db4b23495",
+              "name": "Junction state",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "junctions",
+                    ":id"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      },
+                      "type": "any",
+                      "value": "nriggfg2",
+                      "key": "id"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"<string>\",\n  \"name\": \"<string>\",\n  \"mode\": \"MANUAL\",\n  \"controller_status\": \"OFFLINE\",\n  \"aspect\": {\n    \"stage\": \"ALL_RED\",\n    \"phase\": \"EAST_WEST\",\n    \"since\": \"<dateTime>\"\n  },\n  \"waiting_vehicles\": \"<integer>\",\n  \"version\": \"<integer>\",\n  \"created_at\": \"<dateTime>\",\n  \"config\": {\n    \"min_green_seconds\": \"<integer>\",\n    \"starvation_threshold_seconds\": \"<integer>\",\n    \"manual_override_seconds\": \"<integer>\",\n    \"command_timeout_seconds\": \"<integer>\",\n    \"yellow_seconds\": \"<integer>\",\n    \"all_red_seconds\": \"<integer>\"\n  },\n  \"target_phase\": \"NORTH_SOUTH\",\n  \"next_evaluation_at\": \"<string,null-date-time>\",\n  \"signals\": {\n    \"key_0\": {\n      \"desired\": \"YELLOW\",\n      \"actual\": \"RED\",\n      \"actual_confirmed_at\": \"<string,null-date-time>\"\n    }\n  },\n  \"queues\": {\n    \"key_0\": {\n      \"total\": \"<integer>\",\n      \"by_type\": {\n        \"key_0\": \"<integer>\",\n        \"key_1\": \"<integer>\"\n      },\n      \"oldest_arrived_at\": \"<string,null-date-time>\"\n    }\n  },\n  \"controller\": {\n    \"status\": \"ONLINE\",\n    \"pending_command\": \"<null>\"\n  },\n  \"degraded_reason\": \"<string,null>\",\n  \"waiting\": [\n    {\n      \"vehicle_id\": \"<string>\",\n      \"vehicle_type\": \"EMPLOYEE_VEHICLE\",\n      \"direction\": \"EAST\",\n      \"arrived_at\": \"<dateTime>\",\n      \"last_sequence_no\": \"<integer>\"\n    },\n    {\n      \"vehicle_id\": \"<string>\",\n      \"vehicle_type\": \"EMPLOYEE_VEHICLE\",\n      \"direction\": \"EAST\",\n      \"arrived_at\": \"<dateTime>\",\n      \"last_sequence_no\": \"<integer>\"\n    }\n  ],\n  \"manual\": \"<null>\",\n  \"updated_at\": \"<dateTime>\"\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "299b1dbd-e76f-4da1-a57d-d67b1c2d5a3e",
+              "name": "Unknown junction",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "junctions",
+                    ":id"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      },
+                      "type": "any",
+                      "value": "nriggfg2",
+                      "key": "id"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"<string>\",\n    \"message\": \"<string>\",\n    \"details\": \"\"\n  }\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Telemetry",
+      "description": "Vehicle arrival and clearance events",
+      "item": [
+        {
+          "id": "3785a188-9c6f-4b81-9dd8-c59068a29710",
+          "name": "Ingest a vehicle event",
+          "request": {
+            "name": "Ingest a vehicle event",
+            "description": {
+              "content": "- Idempotent by `event_id`: an identical retry returns 200 with `duplicate: true` and applies\n  nothing; the same `event_id` with different content is rejected with 409.\n- `sequence_no` is ordered per vehicle per junction. An event that is not newer than the last\n  one seen for that vehicle is stored with outcome `IGNORED_STALE` and changes nothing.\n- A clearance for a vehicle that is not waiting has outcome `IGNORED_NO_EFFECT`; queues never\n  go negative.\n- An applied event re-evaluates the junction (e.g. an `EMERGENCY` vehicle pre-empts).\n",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "api",
+                "telemetry",
+                "events"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"junction_id\": \"{{junctionId}}\",\n  \"vehicle_id\": \"truck-{{$randomInt}}\",\n  \"vehicle_type\": \"TRUCK\",\n  \"direction\": \"NORTH\",\n  \"event_type\": \"VEHICLE_ARRIVED\",\n  \"sequence_no\": 1,\n  \"timestamp\": \"{{$isoTimestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "ea0e7a3c-9ad0-4a95-9ae9-611f51479614",
+              "name": "Duplicate of an earlier event (nothing applied again)",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "telemetry",
+                    "events"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"<string>\",\n  \"junction_id\": \"<string>\",\n  \"vehicle_id\": \"<string>\",\n  \"vehicle_type\": \"EMPLOYEE_VEHICLE\",\n  \"direction\": \"SOUTH\",\n  \"event_type\": \"VEHICLE_ARRIVED\",\n  \"sequence_no\": \"<integer>\",\n  \"timestamp\": \"<dateTime>\"\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "5062b1a2-c292-446c-99b5-3ee056a25ffc",
+              "name": "Stored (applied or ignored by policy)",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "telemetry",
+                    "events"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"<string>\",\n  \"junction_id\": \"<string>\",\n  \"vehicle_id\": \"<string>\",\n  \"vehicle_type\": \"EMPLOYEE_VEHICLE\",\n  \"direction\": \"SOUTH\",\n  \"event_type\": \"VEHICLE_ARRIVED\",\n  \"sequence_no\": \"<integer>\",\n  \"timestamp\": \"<dateTime>\"\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "41014784-c33e-4bd2-9418-47e7fa39a9af",
+              "name": "Malformed JSON or invalid fields",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "telemetry",
+                    "events"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"<string>\",\n  \"junction_id\": \"<string>\",\n  \"vehicle_id\": \"<string>\",\n  \"vehicle_type\": \"EMPLOYEE_VEHICLE\",\n  \"direction\": \"SOUTH\",\n  \"event_type\": \"VEHICLE_ARRIVED\",\n  \"sequence_no\": \"<integer>\",\n  \"timestamp\": \"<dateTime>\"\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"<string>\",\n    \"message\": \"<string>\",\n    \"details\": \"\"\n  }\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "a6712061-dd52-4dec-b912-749964208b7b",
+              "name": "Unknown junction",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "telemetry",
+                    "events"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"<string>\",\n  \"junction_id\": \"<string>\",\n  \"vehicle_id\": \"<string>\",\n  \"vehicle_type\": \"EMPLOYEE_VEHICLE\",\n  \"direction\": \"SOUTH\",\n  \"event_type\": \"VEHICLE_ARRIVED\",\n  \"sequence_no\": \"<integer>\",\n  \"timestamp\": \"<dateTime>\"\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"<string>\",\n    \"message\": \"<string>\",\n    \"details\": \"\"\n  }\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "99283383-ac24-4867-a7b9-49a51f1d058a",
+              "name": "event_id reused for a different event",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "telemetry",
+                    "events"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"<string>\",\n  \"junction_id\": \"<string>\",\n  \"vehicle_id\": \"<string>\",\n  \"vehicle_type\": \"EMPLOYEE_VEHICLE\",\n  \"direction\": \"SOUTH\",\n  \"event_type\": \"VEHICLE_ARRIVED\",\n  \"sequence_no\": \"<integer>\",\n  \"timestamp\": \"<dateTime>\"\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "name": "Emergency vehicle arrives (EAST)",
+          "request": {
+            "name": "Ingest a vehicle event",
+            "description": {
+              "content": "- Idempotent by `event_id`: an identical retry returns 200 with `duplicate: true` and applies\n  nothing; the same `event_id` with different content is rejected with 409.\n- `sequence_no` is ordered per vehicle per junction. An event that is not newer than the last\n  one seen for that vehicle is stored with outcome `IGNORED_STALE` and changes nothing.\n- A clearance for a vehicle that is not waiting has outcome `IGNORED_NO_EFFECT`; queues never\n  go negative.\n- An applied event re-evaluates the junction (e.g. an `EMERGENCY` vehicle pre-empts).\n",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "api",
+                "telemetry",
+                "events"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"junction_id\": \"{{junctionId}}\",\n  \"vehicle_id\": \"ambulance-{{$randomInt}}\",\n  \"vehicle_type\": \"EMERGENCY\",\n  \"direction\": \"EAST\",\n  \"event_type\": \"VEHICLE_ARRIVED\",\n  \"sequence_no\": 1,\n  \"timestamp\": \"{{$isoTimestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": null
+          },
+          "response": [],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "name": "Vehicle cleared (set vehicle_id and sequence_no from the junction's waiting list)",
+          "request": {
+            "name": "Ingest a vehicle event",
+            "description": {
+              "content": "- Idempotent by `event_id`: an identical retry returns 200 with `duplicate: true` and applies\n  nothing; the same `event_id` with different content is rejected with 409.\n- `sequence_no` is ordered per vehicle per junction. An event that is not newer than the last\n  one seen for that vehicle is stored with outcome `IGNORED_STALE` and changes nothing.\n- A clearance for a vehicle that is not waiting has outcome `IGNORED_NO_EFFECT`; queues never\n  go negative.\n- An applied event re-evaluates the junction (e.g. an `EMERGENCY` vehicle pre-empts).\n",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "api",
+                "telemetry",
+                "events"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"junction_id\": \"{{junctionId}}\",\n  \"vehicle_id\": \"truck-7\",\n  \"vehicle_type\": \"TRUCK\",\n  \"direction\": \"NORTH\",\n  \"event_type\": \"VEHICLE_CLEARED\",\n  \"sequence_no\": 2,\n  \"timestamp\": \"{{$isoTimestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": null
+          },
+          "response": [],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Commands",
+      "description": "Operator intents (manual GREEN, return to automatic)",
+      "item": [
+        {
+          "id": "51f9b3ce-e98f-47cf-a596-f28ea4ddb1a0",
+          "name": "Send an operator intent",
+          "request": {
+            "name": "Send an operator intent",
+            "description": {
+              "content": "Intents never set signal colors; an accepted manual request becomes the target of the safety\nstate machine and is served through YELLOW and ALL_RED.\n\nArbitration (commands for a junction are processed one at a time):\n- `MANUAL_GREEN_REQUEST` is accepted when the junction is at rest, or when it asks for the\n  phase a transition is already moving to. Otherwise 409 `TRANSITION_IN_PROGRESS`.\n- During `EMERGENCY` every command gets 409 `EMERGENCY_ACTIVE`; an emergency vehicle\n  supersedes an active manual override.\n- During `DEGRADED`, `RETURN_TO_AUTOMATIC` is accepted only once the controller is ONLINE\n  and ALL_RED is confirmed; otherwise 409 `JUNCTION_DEGRADED`.\n- A manual override expires after the junction's `manual_override_seconds`.\n- `request_id` makes a command idempotent: a retry returns the original outcome (200).\nRejected commands are recorded in the audit history.\n",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "api",
+                "junctions",
+                ":id",
+                "commands"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "type": "any",
+                  "value": "{{junctionId}}",
+                  "key": "id",
+                  "disabled": false,
+                  "description": {
+                    "content": "(Required) ",
+                    "type": "text/plain"
+                  }
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"MANUAL_GREEN_REQUEST\",\n  \"phase\": \"EAST_WEST\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "54801f98-7a72-4f22-8e4a-c4bb7e4d6ddc",
+              "name": "Replay of an earlier command with the same request_id",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "junctions",
+                    ":id",
+                    "commands"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      },
+                      "type": "any",
+                      "value": "nriggfg2",
+                      "key": "id"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"\",\n  \"phase\": \"NORTH_SOUTH\",\n  \"direction\": \"NORTH\",\n  \"request_id\": \"<string>\"\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [],
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "id": "58389cd1-dc13-40c8-9a7d-056ae84abfcf",
+              "name": "Accepted; signals change asynchronously",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "junctions",
+                    ":id",
+                    "commands"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      },
+                      "type": "any",
+                      "value": "nriggfg2",
+                      "key": "id"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"\",\n  \"phase\": \"NORTH_SOUTH\",\n  \"direction\": \"NORTH\",\n  \"request_id\": \"<string>\"\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Accepted",
+              "code": 202,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "55b604fb-9533-4cce-a031-d97c11dcce01",
+              "name": "Malformed JSON or invalid fields",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "junctions",
+                    ":id",
+                    "commands"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      },
+                      "type": "any",
+                      "value": "nriggfg2",
+                      "key": "id"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"\",\n  \"phase\": \"NORTH_SOUTH\",\n  \"direction\": \"NORTH\",\n  \"request_id\": \"<string>\"\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"<string>\",\n    \"message\": \"<string>\",\n    \"details\": \"\"\n  }\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "f78d1516-6a68-47d2-b1a0-8c70e85bc079",
+              "name": "Unknown junction",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "junctions",
+                    ":id",
+                    "commands"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      },
+                      "type": "any",
+                      "value": "nriggfg2",
+                      "key": "id"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"\",\n  \"phase\": \"NORTH_SOUTH\",\n  \"direction\": \"NORTH\",\n  \"request_id\": \"<string>\"\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"<string>\",\n    \"message\": \"<string>\",\n    \"details\": \"\"\n  }\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "8ec9e85e-141a-4ece-a16b-478d3a153b77",
+              "name": "Rejected by arbitration (TRANSITION_IN_PROGRESS, EMERGENCY_ACTIVE or JUNCTION_DEGRADED)",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "junctions",
+                    ":id",
+                    "commands"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      },
+                      "type": "any",
+                      "value": "nriggfg2",
+                      "key": "id"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"\",\n  \"phase\": \"NORTH_SOUTH\",\n  \"direction\": \"NORTH\",\n  \"request_id\": \"<string>\"\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "name": "Return to automatic",
+          "request": {
+            "name": "Send an operator intent",
+            "description": {
+              "content": "Intents never set signal colors; an accepted manual request becomes the target of the safety\nstate machine and is served through YELLOW and ALL_RED.\n\nArbitration (commands for a junction are processed one at a time):\n- `MANUAL_GREEN_REQUEST` is accepted when the junction is at rest, or when it asks for the\n  phase a transition is already moving to. Otherwise 409 `TRANSITION_IN_PROGRESS`.\n- During `EMERGENCY` every command gets 409 `EMERGENCY_ACTIVE`; an emergency vehicle\n  supersedes an active manual override.\n- During `DEGRADED`, `RETURN_TO_AUTOMATIC` is accepted only once the controller is ONLINE\n  and ALL_RED is confirmed; otherwise 409 `JUNCTION_DEGRADED`.\n- A manual override expires after the junction's `manual_override_seconds`.\n- `request_id` makes a command idempotent: a retry returns the original outcome (200).\nRejected commands are recorded in the audit history.\n",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "api",
+                "junctions",
+                ":id",
+                "commands"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "type": "any",
+                  "value": "{{junctionId}}",
+                  "key": "id",
+                  "disabled": false,
+                  "description": {
+                    "content": "(Required) ",
+                    "type": "text/plain"
+                  }
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"RETURN_TO_AUTOMATIC\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": null
+          },
+          "response": [],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Controller",
+      "description": "Controller (PLC) responses and the simulated PLC",
+      "item": [
+        {
+          "id": "74b5afb3-a5b6-4d20-a054-2228ae3010f5",
+          "name": "Controller response (ACK, NACK, OFFLINE, delayed ACK)",
+          "request": {
+            "name": "Controller response (ACK, NACK, OFFLINE, delayed ACK)",
+            "description": {
+              "content": "Used by the (simulated) PLC. Only the currently pending command can change state, and only\nif its response arrived before the command's timeout (the window starts when the command is\ndispatched). Duplicate and late responses are recorded and ignored (200, `applied: false`).\n- ACK sets `actual` to `reported_signals` (default: the command's target). An ACK whose\n  reported signals differ from the command, or conflict, makes the junction DEGRADED; a\n  conflicting report is never stored as actual.\n- NACK and OFFLINE make the junction DEGRADED.\n- `delay_ms` simulates a delayed ACK: the response is delivered later (202) without blocking.\n",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "api",
+                "controller",
+                "ack"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"command_id\": \"{{commandId}}\",\n  \"status\": \"ACK\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "e1351699-4b02-4c9d-8c51-01e96afe5b12",
+              "name": "Applied, or ignored as duplicate/late",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "controller",
+                    "ack"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"command_id\": \"<uuid>\",\n  \"status\": \"NACK\",\n  \"junction_id\": \"<string>\",\n  \"delay_ms\": 0,\n  \"reported_signals\": {\n    \"NORTH\": \"YELLOW\",\n    \"SOUTH\": \"RED\",\n    \"EAST\": \"RED\",\n    \"WEST\": \"RED\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "1298ddcb-a722-4a60-85bc-fe0fe8b4f3b5",
+              "name": "Delayed response scheduled",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "controller",
+                    "ack"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"command_id\": \"<uuid>\",\n  \"status\": \"NACK\",\n  \"junction_id\": \"<string>\",\n  \"delay_ms\": 0,\n  \"reported_signals\": {\n    \"NORTH\": \"YELLOW\",\n    \"SOUTH\": \"RED\",\n    \"EAST\": \"RED\",\n    \"WEST\": \"RED\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Accepted",
+              "code": 202,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "fec784ac-0737-4693-aa6d-6ee38e9bad0d",
+              "name": "Malformed JSON or invalid fields",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "controller",
+                    "ack"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"command_id\": \"<uuid>\",\n  \"status\": \"NACK\",\n  \"junction_id\": \"<string>\",\n  \"delay_ms\": 0,\n  \"reported_signals\": {\n    \"NORTH\": \"YELLOW\",\n    \"SOUTH\": \"RED\",\n    \"EAST\": \"RED\",\n    \"WEST\": \"RED\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"<string>\",\n    \"message\": \"<string>\",\n    \"details\": \"\"\n  }\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "e57ec040-f38a-4ff1-8e23-345878391df1",
+              "name": "Unknown command id",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "controller",
+                    "ack"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"command_id\": \"<uuid>\",\n  \"status\": \"NACK\",\n  \"junction_id\": \"<string>\",\n  \"delay_ms\": 0,\n  \"reported_signals\": {\n    \"NORTH\": \"YELLOW\",\n    \"SOUTH\": \"RED\",\n    \"EAST\": \"RED\",\n    \"WEST\": \"RED\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "815c9ca2-35b8-4d8d-b0f9-43fe5a4eedb3",
+              "name": "junction_id does not match the command",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "controller",
+                    "ack"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"command_id\": \"<uuid>\",\n  \"status\": \"NACK\",\n  \"junction_id\": \"<string>\",\n  \"delay_ms\": 0,\n  \"reported_signals\": {\n    \"NORTH\": \"YELLOW\",\n    \"SOUTH\": \"RED\",\n    \"EAST\": \"RED\",\n    \"WEST\": \"RED\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "374f71d3-aa9d-4d2f-b1eb-14174e377ecf",
+          "name": "Simulated PLC mode for a junction",
+          "request": {
+            "name": "Simulated PLC mode for a junction",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "controller",
+                "simulation",
+                ":id"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "type": "any",
+                  "value": "{{junctionId}}",
+                  "key": "id",
+                  "disabled": false,
+                  "description": {
+                    "content": "(Required) ",
+                    "type": "text/plain"
+                  }
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "body": {},
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "02850730-aa73-41fd-a766-3a8ea41e4c1f",
+              "name": "Current mode (AUTO_ACK by default; in memory, resets on restart)",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "controller",
+                    "simulation",
+                    ":id"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      },
+                      "type": "any",
+                      "value": "nriggfg2",
+                      "key": "id"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "c8deedeb-6a03-4c79-ae9b-5e79f45420c6",
+          "name": "Switch the simulated PLC mode",
+          "request": {
+            "name": "Switch the simulated PLC mode",
+            "description": {
+              "content": "`AUTO_ACK` acknowledges every command after ~300 ms. `MANUAL` leaves commands pending until a\nresponse is posted to `/api/controller/ack` (to simulate NACK, OFFLINE, delays and timeouts).\n",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "api",
+                "controller",
+                "simulation",
+                ":id"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "type": "any",
+                  "value": "{{junctionId}}",
+                  "key": "id",
+                  "disabled": false,
+                  "description": {
+                    "content": "(Required) ",
+                    "type": "text/plain"
+                  }
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"MANUAL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "a411d12a-b305-4434-a0b9-4eabba84019a",
+              "name": "Mode set",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "controller",
+                    "simulation",
+                    ":id"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      },
+                      "type": "any",
+                      "value": "nriggfg2",
+                      "key": "id"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "PUT",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"mode\": \"AUTO_ACK\"\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "4c498de6-e7cb-4d67-a077-86a48b0cb069",
+              "name": "Malformed JSON or invalid fields",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "controller",
+                    "simulation",
+                    ":id"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      },
+                      "type": "any",
+                      "value": "nriggfg2",
+                      "key": "id"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "PUT",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"mode\": \"AUTO_ACK\"\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"<string>\",\n    \"message\": \"<string>\",\n    \"details\": \"\"\n  }\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "name": "Controller NACK",
+          "request": {
+            "name": "Controller response (ACK, NACK, OFFLINE, delayed ACK)",
+            "description": {
+              "content": "Used by the (simulated) PLC. Only the currently pending command can change state, and only\nif its response arrived before the command's timeout (the window starts when the command is\ndispatched). Duplicate and late responses are recorded and ignored (200, `applied: false`).\n- ACK sets `actual` to `reported_signals` (default: the command's target). An ACK whose\n  reported signals differ from the command, or conflict, makes the junction DEGRADED; a\n  conflicting report is never stored as actual.\n- NACK and OFFLINE make the junction DEGRADED.\n- `delay_ms` simulates a delayed ACK: the response is delivered later (202) without blocking.\n",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "api",
+                "controller",
+                "ack"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"command_id\": \"{{commandId}}\",\n  \"status\": \"NACK\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": null
+          },
+          "response": [],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "name": "Controller OFFLINE",
+          "request": {
+            "name": "Controller response (ACK, NACK, OFFLINE, delayed ACK)",
+            "description": {
+              "content": "Used by the (simulated) PLC. Only the currently pending command can change state, and only\nif its response arrived before the command's timeout (the window starts when the command is\ndispatched). Duplicate and late responses are recorded and ignored (200, `applied: false`).\n- ACK sets `actual` to `reported_signals` (default: the command's target). An ACK whose\n  reported signals differ from the command, or conflict, makes the junction DEGRADED; a\n  conflicting report is never stored as actual.\n- NACK and OFFLINE make the junction DEGRADED.\n- `delay_ms` simulates a delayed ACK: the response is delivered later (202) without blocking.\n",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "api",
+                "controller",
+                "ack"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"command_id\": \"{{commandId}}\",\n  \"status\": \"OFFLINE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": null
+          },
+          "response": [],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "name": "Delayed ACK (3 s)",
+          "request": {
+            "name": "Controller response (ACK, NACK, OFFLINE, delayed ACK)",
+            "description": {
+              "content": "Used by the (simulated) PLC. Only the currently pending command can change state, and only\nif its response arrived before the command's timeout (the window starts when the command is\ndispatched). Duplicate and late responses are recorded and ignored (200, `applied: false`).\n- ACK sets `actual` to `reported_signals` (default: the command's target). An ACK whose\n  reported signals differ from the command, or conflict, makes the junction DEGRADED; a\n  conflicting report is never stored as actual.\n- NACK and OFFLINE make the junction DEGRADED.\n- `delay_ms` simulates a delayed ACK: the response is delivered later (202) without blocking.\n",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "api",
+                "controller",
+                "ack"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"command_id\": \"{{commandId}}\",\n  \"status\": \"ACK\",\n  \"delay_ms\": 3000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": null
+          },
+          "response": [],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Audit",
+      "description": "Immutable operational history",
+      "item": [
+        {
+          "id": "eb12c895-8686-4acb-af7c-aff70f944f5b",
+          "name": "Audit history (immutable), newest first",
+          "request": {
+            "name": "Audit history (immutable), newest first",
+            "description": {},
+            "url": {
+              "path": [
+                "api",
+                "junctions",
+                ":id",
+                "history"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "disabled": true,
+                  "description": {
+                    "content": "One event type or a comma-separated list.",
+                    "type": "text/plain"
+                  },
+                  "key": "event_type",
+                  "value": "TELEMETRY_APPLIED,EMERGENCY_PREEMPTION"
+                },
+                {
+                  "disabled": true,
+                  "description": {
+                    "content": " (This can only be one of NORTH,SOUTH,EAST,WEST)",
+                    "type": "text/plain"
+                  },
+                  "key": "direction",
+                  "value": "EAST"
+                },
+                {
+                  "disabled": true,
+                  "description": {
+                    "content": "Junction mode at the time the entry was written. (This can only be one of AUTOMATIC,MANUAL,EMERGENCY,DEGRADED)",
+                    "type": "text/plain"
+                  },
+                  "key": "mode",
+                  "value": "AUTOMATIC"
+                },
+                {
+                  "disabled": false,
+                  "description": {
+                    "content": "",
+                    "type": "text/plain"
+                  },
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "disabled": true,
+                  "description": {
+                    "content": "Cursor; pass `next_before_id` from the previous page.",
+                    "type": "text/plain"
+                  },
+                  "key": "before_id",
+                  "value": ""
+                }
+              ],
+              "variable": [
+                {
+                  "type": "any",
+                  "value": "{{junctionId}}",
+                  "key": "id",
+                  "disabled": false,
+                  "description": {
+                    "content": "(Required) ",
+                    "type": "text/plain"
+                  }
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "body": {},
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "d8a5ad0f-d3e6-45ce-9f66-eec46b3d4646",
+              "name": "One page of entries",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "junctions",
+                    ":id",
+                    "history"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "One event type or a comma-separated list.",
+                        "type": "text/plain"
+                      },
+                      "key": "event_type",
+                      "value": "<string>"
+                    },
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": " (This can only be one of NORTH,SOUTH,EAST,WEST)",
+                        "type": "text/plain"
+                      },
+                      "key": "direction",
+                      "value": "EAST"
+                    },
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "Junction mode at the time the entry was written. (This can only be one of AUTOMATIC,MANUAL,EMERGENCY,DEGRADED)",
+                        "type": "text/plain"
+                      },
+                      "key": "mode",
+                      "value": "AUTOMATIC"
+                    },
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "",
+                        "type": "text/plain"
+                      },
+                      "key": "limit",
+                      "value": "50"
+                    },
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "Cursor; pass `next_before_id` from the previous page.",
+                        "type": "text/plain"
+                      },
+                      "key": "before_id",
+                      "value": "66497433"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      },
+                      "type": "any",
+                      "value": "nriggfg2",
+                      "key": "id"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"<string>\",\n      \"event_type\": \"TELEMETRY_APPLIED\",\n      \"direction\": \"SOUTH\",\n      \"mode\": \"MANUAL\",\n      \"message\": \"<string>\",\n      \"data\": \"\",\n      \"created_at\": \"<dateTime>\"\n    },\n    {\n      \"id\": \"<string>\",\n      \"event_type\": \"TELEMETRY_DUPLICATE\",\n      \"direction\": \"WEST\",\n      \"mode\": \"EMERGENCY\",\n      \"message\": \"<string>\",\n      \"data\": \"\",\n      \"created_at\": \"<dateTime>\"\n    }\n  ],\n  \"next_before_id\": \"<string,null>\"\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "e96ebaac-758c-4d51-9928-d068fcce177d",
+              "name": "Malformed JSON or invalid fields",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "junctions",
+                    ":id",
+                    "history"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "One event type or a comma-separated list.",
+                        "type": "text/plain"
+                      },
+                      "key": "event_type",
+                      "value": "<string>"
+                    },
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": " (This can only be one of NORTH,SOUTH,EAST,WEST)",
+                        "type": "text/plain"
+                      },
+                      "key": "direction",
+                      "value": "EAST"
+                    },
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "Junction mode at the time the entry was written. (This can only be one of AUTOMATIC,MANUAL,EMERGENCY,DEGRADED)",
+                        "type": "text/plain"
+                      },
+                      "key": "mode",
+                      "value": "AUTOMATIC"
+                    },
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "",
+                        "type": "text/plain"
+                      },
+                      "key": "limit",
+                      "value": "50"
+                    },
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "Cursor; pass `next_before_id` from the previous page.",
+                        "type": "text/plain"
+                      },
+                      "key": "before_id",
+                      "value": "66497433"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      },
+                      "type": "any",
+                      "value": "nriggfg2",
+                      "key": "id"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"<string>\",\n    \"message\": \"<string>\",\n    \"details\": \"\"\n  }\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "ffbb181c-eef3-4155-95df-bf329dd8451e",
+              "name": "Unknown junction",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "junctions",
+                    ":id",
+                    "history"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "One event type or a comma-separated list.",
+                        "type": "text/plain"
+                      },
+                      "key": "event_type",
+                      "value": "<string>"
+                    },
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": " (This can only be one of NORTH,SOUTH,EAST,WEST)",
+                        "type": "text/plain"
+                      },
+                      "key": "direction",
+                      "value": "EAST"
+                    },
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "Junction mode at the time the entry was written. (This can only be one of AUTOMATIC,MANUAL,EMERGENCY,DEGRADED)",
+                        "type": "text/plain"
+                      },
+                      "key": "mode",
+                      "value": "AUTOMATIC"
+                    },
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "",
+                        "type": "text/plain"
+                      },
+                      "key": "limit",
+                      "value": "50"
+                    },
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "Cursor; pass `next_before_id` from the previous page.",
+                        "type": "text/plain"
+                      },
+                      "key": "before_id",
+                      "value": "66497433"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      },
+                      "type": "any",
+                      "value": "nriggfg2",
+                      "key": "id"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"<string>\",\n    \"message\": \"<string>\",\n    \"details\": \"\"\n  }\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Realtime",
+      "description": "Server-Sent Events for live dashboards",
+      "item": [
+        {
+          "id": "01bcc4b2-a9bb-44d2-a89d-c6473334d9f8",
+          "name": "Live junction updates (Server-Sent Events)",
+          "request": {
+            "name": "Live junction updates (Server-Sent Events)",
+            "description": {
+              "content": "Sends `event: junction` with the full junction state (same body as `GET /api/junctions/{id}`)\nimmediately, and again after every committed change (telemetry, commands, signal steps,\ncontroller responses). Changes made by other backend instances are picked up by version\npolling every 3 s. A `: ping` comment is sent every 15 s. `event: junction_removed` is sent if\nthe junction disappears (not `error`, which EventSource reserves for connection failures). Clients should use `EventSource`, which reconnects automatically.\n",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "api",
+                "junctions",
+                ":id",
+                "stream"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "type": "any",
+                  "value": "{{junctionId}}",
+                  "key": "id",
+                  "disabled": false,
+                  "description": {
+                    "content": "(Required) ",
+                    "type": "text/plain"
+                  }
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/event-stream"
+              }
+            ],
+            "method": "GET",
+            "body": {},
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "f68a68a9-cc9d-4b9e-80c8-02d7bba17d18",
+              "name": "Event stream",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "junctions",
+                    ":id",
+                    "stream"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      },
+                      "type": "any",
+                      "value": "nriggfg2",
+                      "key": "id"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "text/event-stream"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "text/event-stream"
+                }
+              ],
+              "body": "",
+              "cookie": [],
+              "_postman_previewlanguage": "text"
+            },
+            {
+              "id": "fb90ff1f-0c4f-4328-b775-ec707bd2ed00",
+              "name": "Unknown junction",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "api",
+                    "junctions",
+                    ":id",
+                    "stream"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      },
+                      "type": "any",
+                      "value": "nriggfg2",
+                      "key": "id"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"<string>\",\n    \"message\": \"<string>\",\n    \"details\": \"\"\n  }\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ]
+    }
+  ],
+  "event": [],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000",
+      "type": "string"
+    },
+    {
+      "key": "junctionId",
+      "value": "junction-a",
+      "type": "string"
+    },
+    {
+      "key": "commandId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "info": {
+    "_postman_id": "a4a88c65-89dc-4056-9cdb-5de018a3d417",
+    "name": "CSI Factory Traffic & Bay Interlock API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Generated from docs/openapi.yaml (the reference for every field, response and error case), then given runnable request bodies. Set `baseUrl`, `junctionId` and, for controller responses, `commandId` (copy `controller.pending_command.id` from GET /api/junctions/:id after switching the simulated PLC to MANUAL)."
+  }
+}
