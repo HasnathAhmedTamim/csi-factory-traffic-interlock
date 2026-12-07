@@ -48,16 +48,24 @@ export interface PendingControllerCommand {
   responseReceivedAt?: Date | null;
 }
 
+/** Minimum time a response that arrived in time may wait to be processed before the command times out. */
+export const RESPONSE_PROCESSING_GRACE_MS = 30_000;
+
+/** How long after its timeout an answered-in-time command stays protected (bounded, never forever). */
+export function responseGraceMs(config: ControlConfig): number {
+  return Math.max(config.commandTimeoutMs, RESPONSE_PROCESSING_GRACE_MS);
+}
+
 /**
  * A command has timed out unless a response arrived inside its window. A response that arrived in
- * time but is still waiting to be processed protects the command for one more window at most, so
- * a lost or failed response cannot block the junction forever.
+ * time but is still waiting to be processed (queued behind other work for the junction) protects the
+ * command for a bounded grace period, so a lost or failed response cannot block the junction forever.
  */
 function hasTimedOut(pending: PendingControllerCommand, now: Date, config: ControlConfig): boolean {
   if (now.getTime() < pending.timeoutAt.getTime()) return false;
   const received = pending.responseReceivedAt;
   const answeredInTime = received != null && received.getTime() < pending.timeoutAt.getTime();
-  return !answeredInTime || now.getTime() >= pending.timeoutAt.getTime() + config.commandTimeoutMs;
+  return !answeredInTime || now.getTime() >= pending.timeoutAt.getTime() + responseGraceMs(config);
 }
 
 export interface ControlState {
@@ -424,7 +432,7 @@ export function nextEvaluationAt(state: ControlState, demand: Demand, now: Date,
     const { timeoutAt, responseReceivedAt } = state.pendingCommand;
     const answeredInTime = responseReceivedAt != null && responseReceivedAt.getTime() < timeoutAt.getTime();
     // An answered command only needs checking again if its response is never processed.
-    times.push(timeoutAt.getTime() + (answeredInTime ? config.commandTimeoutMs : 0));
+    times.push(timeoutAt.getTime() + (answeredInTime ? responseGraceMs(config) : 0));
   }
   if (state.mode === "MANUAL" && state.manualExpiresAt) times.push(state.manualExpiresAt.getTime());
 

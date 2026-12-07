@@ -313,7 +313,7 @@ describe("controller commands and desired vs actual", () => {
     const queued = { ...s, pendingCommand: { ...s.pendingCommand!, responseReceivedAt: at(14) } };
     const r = controlStep(queued, demandEW, at(16), config);
     expect(r.events).toEqual([]); // no timeout: the ACK is on its way through the queue
-    expect(nextEvaluationAt(r.state, demandEW, at(16), config)).toEqual(at(20));
+    expect(nextEvaluationAt(r.state, demandEW, at(16), config)).toEqual(at(45)); // 15 s + 30 s grace
 
     // Processed later, the ACK counts from its arrival time and is applied.
     const d = applyControllerResponse(
@@ -326,8 +326,10 @@ describe("controller commands and desired vs actual", () => {
     );
     expect(d.ignored).toBe(false);
 
-    // A response received in time but never processed protects the command for one window only.
-    expect(types(controlStep(queued, demandEW, at(20), config).events)[0]).toBe("CONTROLLER_TIMEOUT");
+    // A response received in time but never processed protects the command for a bounded grace only
+    // (30 s, so slow processing never loses an in-time response, but a lost one cannot block forever).
+    expect(controlStep(queued, demandEW, at(44.999), config).events).toEqual([]);
+    expect(types(controlStep(queued, demandEW, at(45), config).events)[0]).toBe("CONTROLLER_TIMEOUT");
     // A response that arrived after the timeout does not protect it.
     const tooLate = { ...s, pendingCommand: { ...s.pendingCommand!, responseReceivedAt: at(15) } };
     expect(types(controlStep(tooLate, demandEW, at(16), config).events)[0]).toBe("CONTROLLER_TIMEOUT");
