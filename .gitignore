@@ -4,6 +4,7 @@ node_modules/
 # builds
 backend/dist/
 frontend/.next/
+frontend/.next-e2e/
 frontend/out/
 *.tsbuildinfo
 frontend/next-env.d.ts
